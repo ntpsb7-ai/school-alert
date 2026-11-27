@@ -1,0 +1,761 @@
+"""
+학교앞공사알리미 무인 자동 수집 · 경계 거리 계산 · 알림 · PDF 생성/업로드 스크립트
+- GitHub Actions에서 매일 새벽 실행되며, 로컬에서는 --sample / --dry-run / --mock 옵션으로
+  샘플 학교 1곳 기준 테스트를 수행할 수 있습니다.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import smtplib
+import urllib.parse
+from datetime import datetime, timedelta, timezone
+from email.mime.text import MIMEText
+from pathlib import Path
+from typing import Any
+
+import pyproj
+import requests
+from bs4 import BeautifulSoup
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen import canvas
+from shapely.geometry import Point, box, mapping, shape
+from shapely.ops import transform, unary_union
+
+KST = timezone(timedelta(hours=9))
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_PATH = BASE_DIR / "data.json"
+SCHOOLS_CONFIG_PATH = BASE_DIR / "schools_config.json"
+OUTPUT_PDF_DIR = BASE_DIR / "output_pdfs"
+ENV_PATH = BASE_DIR / ".env"
+
+_TO_5179 = pyproj.Transformer.from_crs("EPSG:4326", "EPSG:5179", always_xy=True).transform
+_TO_4326 = pyproj.Transformer.from_crs("EPSG:5179", "EPSG:4326", always_xy=True).transform
+
+
+def load_dotenv_file(env_path: Path = ENV_PATH) -> None:
+    """로컬 테스트용 .env 파일이 존재하면 환경변수로 로드합니다 (기존 환경변수 우선)."""
+    if not env_path.exists():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = val
+
+
+def _decode_service_key(raw_key: str) -> str:
+    """공공데이터포털 인증키가 URL 인코딩되어 있어도 requests params에서 이중 인코딩되지 않도록 디코딩합니다."""
+    return urllib.parse.unquote(raw_key.strip())
+
+
+def measure_boundary_distance_m(geojson_geom_a: dict, geojson_geom_b: dict) -> float:
+    """두 폴리곤(EPSG:4326)을 한국 표준 미터 좌표계(EPSG:5179)로 변환해 경계 간 최단 직선거리(m)를 계산합니다."""
+    geom_a_m = transform(_TO_5179, shape(geojson_geom_a))
+    geom_b_m = transform(_TO_5179, shape(geojson_geom_b))
+    return round(geom_a_m.distance(geom_b_m), 1)
+
+
+def to_local_canvas_polygon(geojson_geom: dict, origin_lon: float, origin_lat: float) -> list[list[float]]:
+    """EPSG:4326 GeoJSON 폴리곤을 학교 중심 기준 로컬 미터 좌표([x, -y])로 변환합니다 (index.html 캔버스 호환)."""
+    geom_m = transform(_TO_5179, shape(geojson_geom))
+    ox, oy = _TO_5179(origin_lon, origin_lat)
+    if geom_m.geom_type == "MultiPolygon":
+        geom_m = max(geom_m.geoms, key=lambda g: g.area)
+    if geom_m.geom_type != "Polygon":
+        return [[-15.0, -15.0], [15.0, -15.0], [15.0, 15.0], [-15.0, 15.0]]
+    coords = list(geom_m.exterior.coords)[:-1]
+    return [[round(x - ox, 1), round(-(y - oy), 1)] for x, y in coords]
+
+
+def make_fallback_parcel_geojson(lon: float, lat: float, half_size_m: float = 20.0) -> dict:
+    """지적도 폴리곤 조회 실패 시 중심 좌표 기준 사각형 폴리곤(EPSG:4326 GeoJSON)을 생성합니다."""
+    cx, cy = _TO_5179(lon, lat)
+    rect_m = box(cx - half_size_m, cy - half_size_m, cx + half_size_m, cy + half_size_m)
+    return mapping(transform(_TO_4326, rect_m))
+
+
+def judge_safety_assessment(distance_m: float, height_m: float = 0.0, excavation_m: float = 0.0) -> dict:
+    """교육시설 안전성평가 운영 기준 제4조에 따라 대상 여부를 판별합니다."""
+    if distance_m <= 4.0:
+        return {"is_target": True, "level": "target", "reason": "학교경계 4m 이내 모든 건설공사"}
+    if distance_m <= 50.0:
+        if (height_m > 0 and distance_m < height_m) or (excavation_m > 0 and distance_m < excavation_m * 2):
+            return {"is_target": True, "level": "target", "reason": "4m 초과 50m 이하 영향거리 해당"}
+    return {"is_target": False, "level": "advisory", "reason": "법적 비대상 (주변 공사 참고 알림)"}
+
+
+def check_koies_updates() -> dict:
+    """한국교육시설안전원 자료실 최신 게시물 확인"""
+    url = "https://www.koies.or.kr/00086"
+    try:
+        r = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
+        if r.status_code == 200:
+            soup = BeautifulSoup(r.text, "html.parser")
+            first_link = soup.select_one("table tbody tr td a")
+            title = first_link.get_text(strip=True) if first_link else "교육시설 안전성평가 안내 자료"
+            return {"status": "최신 일치", "summary": f"안전원 자료실 확인 완료 ({title[:40]})"}
+    except Exception as exc:
+        return {"status": "확인 지연", "summary": f"접속 오류로 기존 기준 유지 ({exc})"}
+    return {"status": "최신 일치", "summary": "기존 기준 유지"}
+
+
+# ---------------------------------------------------------------------------
+# 1. 학교알리미 Open API
+# ---------------------------------------------------------------------------
+def fetch_schoolinfo_metadata(school_cfg: dict[str, Any], api_key: str) -> dict[str, Any]:
+    """학교알리미 학교기본정보(apiType=0)를 조회해 학교 주소·좌표 등을 보강합니다."""
+    if not api_key:
+        return {}
+    url = "https://www.schoolinfo.go.kr/openApi.do"
+    params = {
+        "apiKey": api_key,
+        "apiType": "0",
+        "schulKndCode": school_cfg.get("schulKndCode", "02"),
+    }
+    if school_cfg.get("sidoCode"):
+        params["sidoCode"] = school_cfg["sidoCode"]
+    if school_cfg.get("sggCode"):
+        params["sggCode"] = school_cfg["sggCode"]
+
+    try:
+        resp = requests.get(url, params=params, timeout=15)
+        resp.raise_for_status()
+        payload = resp.json()
+        rows = payload.get("list") or payload.get("data") or []
+        target_name = school_cfg.get("name", "").replace(" ", "")
+        for row in rows:
+            row_name = str(row.get("SCHUL_NM", "")).replace(" ", "")
+            if target_name and (target_name in row_name or row_name in target_name):
+                lat = _to_float(row.get("LTTUD") or row.get("Y_CRD"))
+                lon = _to_float(row.get("LGTUD") or row.get("X_CRD"))
+                return {
+                    "name": row.get("SCHUL_NM", school_cfg.get("name")),
+                    "address": row.get("SCHUL_RDNMA") or row.get("ADRES") or school_cfg.get("address"),
+                    "lat": lat if lat else school_cfg.get("lat"),
+                    "lon": lon if lon else school_cfg.get("lon"),
+                    "schoolCode": row.get("SCHUL_CODE"),
+                }
+    except Exception as exc:
+        print(f"[WARN] 학교알리미 API 조회 실패 ({school_cfg.get('name')}): {exc}")
+    return {}
+
+
+# ---------------------------------------------------------------------------
+# 2. 브이월드(V-World) Geocoder & WFS 연속지적도
+# ---------------------------------------------------------------------------
+def vworld_geocode(address: str, api_key: str, addr_type: str = "PARCEL") -> tuple[float, float] | None:
+    """브이월드 Geocoder 2.0으로 주소를 (lon, lat) EPSG:4326 좌표로 변환합니다."""
+    if not (api_key and address):
+        return None
+    url = "https://api.vworld.kr/req/address"
+    for try_type in ([addr_type] + (["ROAD"] if addr_type != "ROAD" else ["PARCEL"])):
+        params = {
+            "service": "address",
+            "request": "getCoord",
+            "crs": "epsg:4326",
+            "address": address,
+            "format": "json",
+            "type": try_type,
+            "key": api_key,
+        }
+        try:
+            resp = requests.get(url, params=params, timeout=15)
+            resp.raise_for_status()
+            data = resp.json().get("response", {})
+            if data.get("status") == "OK":
+                pt = data["result"]["point"]
+                return float(pt["x"]), float(pt["y"])
+        except Exception as exc:
+            print(f"[WARN] 브이월드 지오코딩 실패 ({address}, {try_type}): {exc}")
+    return None
+
+
+def vworld_wfs_cadastral_polygon(
+    lon: float,
+    lat: float,
+    api_key: str,
+    pnu: str | None = None,
+    domain: str = "http://localhost",
+) -> dict | None:
+    """브이월드 WFS 연속지적도(부번/본번)에서 좌표 또는 PNU에 해당하는 필지 폴리곤(GeoJSON)을 조회합니다."""
+    if not api_key:
+        return None
+
+    delta = 0.0012  # 약 100m 내외 BBOX
+    bbox = f"{lon - delta},{lat - delta},{lon + delta},{lat + delta}"
+    url = "https://api.vworld.kr/req/wfs"
+    pt = Point(lon, lat)
+
+    matched_geoms = []
+    for typename in ("lp_pa_cbnd_bubun", "lp_pa_cbnd_bonbun"):
+        params = {
+            "SERVICE": "WFS",
+            "VERSION": "1.1.0",
+            "REQUEST": "GetFeature",
+            "TYPENAME": typename,
+            "OUTPUT": "json",
+            "SRSNAME": "EPSG:4326",
+            "BBOX": bbox,
+            "MAXFEATURES": "50",
+            "KEY": api_key,
+            "DOMAIN": domain,
+        }
+        try:
+            resp = requests.get(url, params=params, timeout=20)
+            resp.raise_for_status()
+            fc = resp.json()
+            features = fc.get("features", [])
+            for feat in features:
+                props = feat.get("properties") or {}
+                geom_dict = feat.get("geometry")
+                if not geom_dict:
+                    continue
+                if pnu and str(props.get("pnu", "")) == str(pnu):
+                    matched_geoms.append(shape(geom_dict))
+                elif not pnu:
+                    g = shape(geom_dict)
+                    if g.contains(pt) or g.touches(pt):
+                        matched_geoms.append(g)
+            if matched_geoms:
+                break
+        except Exception as exc:
+            print(f"[WARN] 브이월드 WFS 조회 실패 ({typename}): {exc}")
+
+    if matched_geoms:
+        merged = unary_union(matched_geoms)
+        return mapping(merged)
+    return None
+
+
+# ---------------------------------------------------------------------------
+# 3. 국토교통부 건축HUB 인허가/착공 API
+# ---------------------------------------------------------------------------
+def fetch_archhub_permits(
+    sigungu_cd: str,
+    bjdong_cd: str,
+    service_key: str,
+    num_rows: int = 50,
+) -> list[dict[str, Any]]:
+    """국토교통부 건축HUB_건축인허가정보 서비스(getApBasisOulnInfo)에서 인허가/착공 목록을 조회합니다."""
+    if not (service_key and sigungu_cd and bjdong_cd):
+        return []
+    url = "https://apis.data.go.kr/1613000/ArchPmsHubService/getApBasisOulnInfo"
+    params = {
+        "serviceKey": _decode_service_key(service_key),
+        "sigunguCd": sigungu_cd,
+        "bjdongCd": bjdong_cd,
+        "numOfRows": str(num_rows),
+        "pageNo": "1",
+        "_type": "json",
+    }
+    try:
+        resp = requests.get(url, params=params, timeout=20)
+        resp.raise_for_status()
+        body = resp.json().get("response", {}).get("body", {})
+        items = body.get("items", {})
+        if isinstance(items, dict):
+            item_list = items.get("item", [])
+            if isinstance(item_list, dict):
+                return [item_list]
+            if isinstance(item_list, list):
+                return item_list
+    except Exception as exc:
+        print(f"[WARN] 건축HUB API 조회 실패 ({sigungu_cd}-{bjdong_cd}): {exc}")
+    return []
+
+
+def _to_float(val: Any, default: float = 0.0) -> float:
+    try:
+        if val is None or val == "":
+            return default
+        return float(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def _to_int(val: Any, default: int = 0) -> int:
+    try:
+        if val is None or val == "":
+            return default
+        return int(float(val))
+    except (TypeError, ValueError):
+        return default
+
+
+def build_sites_from_archhub(
+    permits: list[dict[str, Any]],
+    school_geojson: dict,
+    school_lon: float,
+    school_lat: float,
+    vworld_key: str,
+    vworld_domain: str,
+    max_distance_m: float,
+    now_short: str,
+) -> list[dict[str, Any]]:
+    """건축HUB 인허가 목록을 지오코딩·지적도 매칭·EPSG:5179 거리 계산 후 대시보드 site 포맷으로 변환합니다."""
+    sites: list[dict[str, Any]] = []
+    for idx, item in enumerate(permits, start=1):
+        plat_plc = (item.get("platPlc") or "").strip()
+        bld_nm = (item.get("bldNm") or "").strip() or f"{plat_plc} 건축공사"
+        if not plat_plc:
+            continue
+
+        coords = vworld_geocode(plat_plc, vworld_key, addr_type="PARCEL")
+        if not coords:
+            continue
+        site_lon, site_lat = coords
+
+        site_geojson = vworld_wfs_cadastral_polygon(site_lon, site_lat, vworld_key, domain=vworld_domain)
+        if not site_geojson:
+            site_geojson = make_fallback_parcel_geojson(site_lon, site_lat, half_size_m=18.0)
+
+        dist_m = measure_boundary_distance_m(school_geojson, site_geojson)
+        if dist_m > max_distance_m:
+            continue
+
+        height_m = _to_float(item.get("heit"))
+        grnd = _to_int(item.get("grndFlrCnt"))
+        ugrnd = _to_int(item.get("ugrndFlrCnt"))
+        excavation_m = round(ugrnd * 3.5, 1) if ugrnd > 0 else 0.0
+        floors = f"지상 {grnd}층" + (f" / 지하 {ugrnd}층" if ugrnd > 0 else "")
+
+        arch_gb = (item.get("archGbCdNm") or "신축공사").strip()
+        stcns_day = (item.get("stcnsDay") or "").strip()
+        pms_day = (item.get("pmsDay") or "").strip()
+        status = "착공신고 완료" if stcns_day else ("건축허가 승인" if pms_day else "인허가 접수")
+
+        judgment = judge_safety_assessment(dist_m, height_m, excavation_m)
+        sites.append(
+            {
+                "id": f"site-{idx}",
+                "name": bld_nm,
+                "address": plat_plc,
+                "type": arch_gb,
+                "status": status,
+                "distanceM": dist_m,
+                "heightM": height_m,
+                "floors": floors,
+                "excavationM": excavation_m,
+                "polygon": to_local_canvas_polygon(site_geojson, school_lon, school_lat),
+                "detectedAt": now_short,
+                "channel": "이메일 알림 대기" if judgment["is_target"] else "참고 알림 대상",
+                "read": False,
+                "_judgment": judgment,
+            }
+        )
+
+    sites.sort(key=lambda s: s["distanceM"])
+    return sites
+
+
+# ---------------------------------------------------------------------------
+# 4. 기상청 특보 조회 API (WthrWrnInfoService)
+# ---------------------------------------------------------------------------
+def fetch_kma_weather_warnings(
+    service_key: str,
+    stn_id: str = "109",
+    region_keyword: str = "경기",
+) -> dict[str, Any]:
+    """기상청 특보현황조회(getPwnStatus) API로 강풍·호우·폭설·태풍 특보 발령 여부를 확인합니다."""
+    checked_at = datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
+    if not service_key:
+        return {
+            "active": False,
+            "title": "기상특보 미연동 (API 키 미설정)",
+            "description": "DATA_GO_KR_KEY 설정 시 기상청 특보 현황을 자동 반영합니다.",
+            "checkedAt": checked_at,
+        }
+
+    url = "https://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus"
+    params = {
+        "serviceKey": _decode_service_key(service_key),
+        "numOfRows": "20",
+        "pageNo": "1",
+        "dataType": "JSON",
+        "stnId": stn_id,
+    }
+    try:
+        resp = requests.get(url, params=params, timeout=15)
+        resp.raise_for_status()
+        body = resp.json().get("response", {}).get("body", {})
+        items = body.get("items", {})
+        item_list = items.get("item", []) if isinstance(items, dict) else []
+        if isinstance(item_list, dict):
+            item_list = [item_list]
+
+        hazard_keywords = ("강풍", "호우", "대설", "폭설", "태풍")
+        matched_msgs: list[str] = []
+        for item in item_list:
+            text = " ".join(str(v) for v in item.values() if v)
+            if any(h in text for h in hazard_keywords) and (not region_keyword or region_keyword in text or "전국" in text):
+                t6 = str(item.get("t6") or item.get("other") or "").strip()
+                matched_msgs.append(t6[:120] if t6 else text[:120])
+
+        if matched_msgs:
+            return {
+                "active": True,
+                "title": f"기상청 특보 발령 중 ({region_keyword})",
+                "description": f"{matched_msgs[0]} — 평가 대상 공사 현장의 외부 비계·크레인·굴착 작업 중지를 확인해 주세요.",
+                "checkedAt": checked_at,
+            }
+        return {
+            "active": False,
+            "title": "기상 특보 없음 (정상)",
+            "description": "현재 발효 중인 강풍·호우·대설·태풍 특보가 없습니다.",
+            "checkedAt": checked_at,
+        }
+    except Exception as exc:
+        print(f"[WARN] 기상청 특보 API 조회 실패: {exc}")
+        return {
+            "active": False,
+            "title": "기상청 특보 확인 지연",
+            "description": f"기상청 API 조회 오류: {exc}",
+            "checkedAt": checked_at,
+        }
+
+
+# ---------------------------------------------------------------------------
+# 5. PDF 보고서 생성 (ReportLab) & Google Drive 업로드
+# ---------------------------------------------------------------------------
+def _register_korean_font() -> str:
+    """OS에 설치된 한글 TTF 폰트를 찾아 ReportLab에 등록합니다."""
+    candidates = [
+        ("MalgunGothic", Path("C:/Windows/Fonts/malgun.ttf")),
+        ("NanumGothic", Path("/usr/share/fonts/truetype/nanum/NanumGothic.ttf")),
+        ("NotoSansKR", Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")),
+    ]
+    for font_name, font_path in candidates:
+        if font_path.exists():
+            try:
+                pdfmetrics.registerFont(TTFont(font_name, str(font_path)))
+                return font_name
+            except Exception:
+                continue
+    return "Helvetica"
+
+
+def generate_site_pdf(
+    school_name: str,
+    site: dict[str, Any],
+    weather_alert: dict[str, Any],
+    output_dir: Path = OUTPUT_PDF_DIR,
+) -> Path:
+    """평가 대상 공사 현장에 대한 안전성평가 요약 보고서 PDF를 생성합니다."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    font_name = _register_korean_font()
+    judgment = site.get("_judgment") or judge_safety_assessment(
+        site.get("distanceM", 0.0),
+        site.get("heightM", 0.0),
+        site.get("excavationM", 0.0),
+    )
+
+    safe_school = "".join(c for c in school_name if c.isalnum() or c in ("_", "-"))
+    safe_site = "".join(c for c in site["id"] if c.isalnum() or c in ("_", "-"))
+    date_tag = datetime.now(KST).strftime("%Y%m%d")
+    pdf_path = output_dir / f"safety_report_{safe_school}_{safe_site}_{date_tag}.pdf"
+
+    c = canvas.Canvas(str(pdf_path), pagesize=A4)
+    width, height = A4
+    y = height - 25 * mm
+
+    def draw_line(text: str, size: int = 11, gap: float = 7 * mm) -> None:
+        nonlocal y
+        c.setFont(font_name, size)
+        if font_name == "Helvetica":
+            text = text.encode("ascii", "replace").decode("ascii")
+        c.drawString(20 * mm, y, text)
+        y -= gap
+
+    draw_line("학교앞공사알리미 교육시설 안전성평가 자동 점검 보고서", size=15, gap=10 * mm)
+    draw_line(f"생성 일시: {datetime.now(KST).strftime('%Y-%m-%d %H:%M KST')}", size=10, gap=8 * mm)
+    draw_line("-" * 70, size=10, gap=7 * mm)
+    draw_line(f"1. 대상 학교: {school_name}", size=12)
+    draw_line(f"2. 공사 현장명: {site.get('name', '-')}")
+    draw_line(f"3. 현장 주소: {site.get('address', '-')}")
+    draw_line(f"4. 공사 구분 / 상태: {site.get('type', '-')} / {site.get('status', '-')}")
+    draw_line(f"5. 학교 경계 이격거리(EPSG:5179): {site.get('distanceM', '-')} m")
+    draw_line(f"6. 건축 규모: {site.get('floors', '-')} (최고높이 {site.get('heightM', 0)} m, 굴착 {site.get('excavationM', 0)} m)")
+    draw_line(f"7. 법적 판정 결과: {'안전성평가 대상' if judgment['is_target'] else '비대상 (참고)'} - {judgment['reason']}")
+    draw_line(f"8. 기상 특보 상태: {weather_alert.get('title', '정상')}", gap=10 * mm)
+
+    draw_line("[교육시설 안전성평가 운영 기준 제6조 - 6대 안전대책 체크리스트]", size=11)
+    checklist = [
+        "[ ] 1. 교육시설 사전조사 결과 및 점검 계획",
+        "[ ] 2. 인접대지 지반 안전 계획",
+        "[ ] 3. 공사장 주변 안전시설 설치 계획",
+        "[ ] 4. 공사장 화재 안전관리 계획",
+        "[ ] 5. 악천후로 인한 작업 중지 등 작업 제한 계획",
+        "[ ] 6. 통학로 안전 확보 계획",
+    ]
+    for item in checklist:
+        draw_line(item, size=10, gap=6 * mm)
+
+    c.showPage()
+    c.save()
+    return pdf_path
+
+
+def upload_pdf_to_gdrive(pdf_path: Path, folder_id: str, service_account_json: str) -> str | None:
+    """Google Drive 지정 폴더에 PDF 보고서를 업로드하고 파일 ID를 반환합니다."""
+    if not (folder_id and service_account_json and pdf_path.exists()):
+        return None
+    try:
+        from google.oauth2 import service_account
+        from googleapiclient.discovery import build
+        from googleapiclient.http import MediaFileUpload
+
+        sa_info = json.loads(service_account_json)
+        creds = service_account.Credentials.from_service_account_info(
+            sa_info,
+            scopes=["https://www.googleapis.com/auth/drive.file"],
+        )
+        service = build("drive", "v3", credentials=creds, cache_discovery=False)
+        media = MediaFileUpload(str(pdf_path), mimetype="application/pdf", resumable=True)
+        metadata = {"name": pdf_path.name, "parents": [folder_id]}
+        uploaded = service.files().create(body=metadata, media_body=media, fields="id, webViewLink").execute()
+        print(f"[OK] Google Drive 업로드 완료: {pdf_path.name} (id={uploaded.get('id')})")
+        return uploaded.get("id")
+    except Exception as exc:
+        print(f"[WARN] Google Drive 업로드 실패 ({pdf_path.name}): {exc}")
+        return None
+
+
+def send_email_alert(subject: str, body: str) -> None:
+    smtp_user = os.getenv("SMTP_USER")
+    smtp_pass = os.getenv("SMTP_PASS")
+    to_email = os.getenv("ALERT_TO_EMAIL")
+    if not (smtp_user and smtp_pass and to_email):
+        return
+    msg = MIMEText(body, _charset="utf-8")
+    msg["Subject"] = subject
+    msg["From"] = smtp_user
+    msg["To"] = to_email
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+        server.login(smtp_user, smtp_pass)
+        server.sendmail(smtp_user, [to_email], msg.as_string())
+
+
+# ---------------------------------------------------------------------------
+# 오프라인 샘플 검증용 Mock 데이터 생성기 (--mock)
+# ---------------------------------------------------------------------------
+def run_mock_sample_pipeline(school_cfg: dict[str, Any], now_short: str, max_distance_m: float) -> dict[str, Any]:
+    """API 키 없이도 EPSG:5179 경계 거리 계산·판정·PDF 생성을 로컬에서 검증합니다."""
+    lon = float(school_cfg.get("lon", 127.0714))
+    lat = float(school_cfg.get("lat", 37.2007))
+    school_geojson = make_fallback_parcel_geojson(lon, lat, half_size_m=45.0)
+
+    cx, cy = _TO_5179(lon, lat)
+    sample_permits = [
+        {
+            "name": "동탄역 인근 주상복합 신축공사 (모의검증)",
+            "address": "경기도 화성시 반송동 92-1",
+            "type": "신축공사",
+            "status": "착공신고 완료",
+            "heightM": 38.5,
+            "floors": "지상 12층 / 지하 3층",
+            "excavationM": 11.0,
+            "geom_m": box(cx + 48.2, cy - 25.0, cx + 90.0, cy + 25.0),  # 경계 기준 약 3.2m
+        },
+        {
+            "name": "반송동 근린생활시설 해체공사 (모의검증)",
+            "address": "경기도 화성시 반송동 88-3",
+            "type": "해체공사",
+            "status": "해체허가 승인",
+            "heightM": 31.0,
+            "floors": "지상 5층",
+            "excavationM": 0.0,
+            "geom_m": box(cx - 110.0, cy - 85.0, cx - 65.0, cy - 55.0),  # 경계 기준 약 22.4m
+        },
+    ]
+
+    sites = []
+    for idx, item in enumerate(sample_permits, start=1):
+        site_geojson = mapping(transform(_TO_4326, item["geom_m"]))
+        dist_m = measure_boundary_distance_m(school_geojson, site_geojson)
+        if dist_m > max_distance_m:
+            continue
+        judgment = judge_safety_assessment(dist_m, item["heightM"], item["excavationM"])
+        sites.append(
+            {
+                "id": f"mock-site-{idx}",
+                "name": item["name"],
+                "address": item["address"],
+                "type": item["type"],
+                "status": item["status"],
+                "distanceM": dist_m,
+                "heightM": item["heightM"],
+                "floors": item["floors"],
+                "excavationM": item["excavationM"],
+                "polygon": to_local_canvas_polygon(site_geojson, lon, lat),
+                "detectedAt": now_short,
+                "channel": "로컬 모의 검증 완료",
+                "read": False,
+                "_judgment": judgment,
+            }
+        )
+
+    return {
+        "id": school_cfg["id"],
+        "name": school_cfg["name"],
+        "address": school_cfg["address"],
+        "polygon": to_local_canvas_polygon(school_geojson, lon, lat),
+        "sites": sites,
+    }
+
+
+def load_schools_config(sample_only: bool) -> list[dict[str, Any]]:
+    if SCHOOLS_CONFIG_PATH.exists():
+        cfg = json.loads(SCHOOLS_CONFIG_PATH.read_text(encoding="utf-8"))
+        schools = cfg.get("schools", [])
+        return schools[:1] if sample_only else schools
+    return []
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="학교앞공사알리미 데이터 수집 및 안전성평가 자동화")
+    parser.add_argument("--sample", action="store_true", help="schools_config.json의 첫 번째 샘플 학교 1곳만 실행")
+    parser.add_argument("--dry-run", action="store_true", help="data.json 덮어쓰기 및 이메일/Drive 전송 없이 콘솔 출력만 수행")
+    parser.add_argument("--mock", action="store_true", help="API 키 없이 오프라인 모의 데이터로 거리계산·PDF 생성 테스트")
+    parser.add_argument("--max-distance", type=float, default=150.0, help="감지 반경 최대 거리(m), 기본 150m")
+    args = parser.parse_args()
+
+    load_dotenv_file()
+
+    now_dt = datetime.now(KST)
+    now_str = now_dt.strftime("%Y-%m-%d %H:%M KST")
+    now_short = now_dt.strftime("%Y-%m-%d %H:%M")
+
+    data = json.loads(DATA_PATH.read_text(encoding="utf-8")) if DATA_PATH.exists() else {"schools": [], "updateSources": []}
+    data["lastSync"] = now_str
+
+    # 1. 한국교육시설안전원 최신 자료 점검
+    koies_info = check_koies_updates()
+    for src in data.get("updateSources", []):
+        src["lastChecked"] = now_str
+        if src.get("id") == "src-2":
+            src["status"] = koies_info["status"]
+            src["summary"] = koies_info["summary"]
+
+    data_go_kr_key = os.getenv("DATA_GO_KR_KEY", "")
+    vworld_key = os.getenv("VWORLD_API_KEY", "")
+    vworld_domain = os.getenv("VWORLD_DOMAIN", "http://localhost")
+    schoolinfo_key = os.getenv("SCHOOLINFO_API_KEY", "")
+    gdrive_folder_id = os.getenv("GDRIVE_FOLDER_ID", "")
+    gdrive_sa_json = os.getenv("GDRIVE_SERVICE_ACCOUNT_JSON", "")
+
+    school_configs = load_schools_config(sample_only=args.sample)
+
+    # 2. 기상청 특보 API 조회
+    if args.mock:
+        weather_alert = {
+            "active": True,
+            "title": "기상청 강풍·호우 주의보 발령 중 (모의 테스트)",
+            "description": "평가 대상 공사 현장의 외부 비계·크레인·굴착 작업 중지를 확인해 주세요.",
+            "checkedAt": now_str,
+        }
+    else:
+        first_cfg = school_configs[0] if school_configs else {}
+        weather_alert = fetch_kma_weather_warnings(
+            service_key=data_go_kr_key,
+            stn_id=str(first_cfg.get("kmaStnId", "109")),
+            region_keyword=str(first_cfg.get("weatherRegion", "경기")),
+        )
+    data["weatherAlert"] = weather_alert
+
+    # 3. 학교별 수집 (학교알리미 -> 브이월드 WFS -> 건축HUB -> 거리계산 -> PDF/알림)
+    updated_schools: list[dict[str, Any]] = []
+    target_alerts: list[str] = []
+
+    if args.mock and school_configs:
+        for cfg in school_configs:
+            school_entry = run_mock_sample_pipeline(cfg, now_short, args.max_distance)
+            for site in school_entry["sites"]:
+                if site["_judgment"]["is_target"]:
+                    pdf_path = generate_site_pdf(school_entry["name"], site, weather_alert)
+                    print(f"[MOCK PDF] 생성 완료: {pdf_path}")
+                    target_alerts.append(f"- [{school_entry['name']}] {site['name']} ({site['distanceM']}m)")
+                site.pop("_judgment", None)
+            updated_schools.append(school_entry)
+    elif data_go_kr_key and vworld_key and school_configs:
+        for cfg in school_configs:
+            meta = fetch_schoolinfo_metadata(cfg, schoolinfo_key)
+            school_name = meta.get("name") or cfg["name"]
+            school_addr = meta.get("address") or cfg["address"]
+            lon = float(meta.get("lon") or cfg.get("lon") or 0.0)
+            lat = float(meta.get("lat") or cfg.get("lat") or 0.0)
+
+            if not (lon and lat):
+                geocoded = vworld_geocode(cfg.get("parcelAddress") or school_addr, vworld_key)
+                if geocoded:
+                    lon, lat = geocoded
+
+            school_geojson = vworld_wfs_cadastral_polygon(
+                lon, lat, vworld_key, pnu=cfg.get("pnu"), domain=vworld_domain
+            )
+            if not school_geojson:
+                school_geojson = make_fallback_parcel_geojson(lon, lat, half_size_m=45.0)
+
+            permits = fetch_archhub_permits(
+                sigungu_cd=cfg["sigunguCd"],
+                bjdong_cd=cfg["bjdongCd"],
+                service_key=data_go_kr_key,
+            )
+            sites = build_sites_from_archhub(
+                permits=permits,
+                school_geojson=school_geojson,
+                school_lon=lon,
+                school_lat=lat,
+                vworld_key=vworld_key,
+                vworld_domain=vworld_domain,
+                max_distance_m=args.max_distance,
+                now_short=now_short,
+            )
+
+            for site in sites:
+                judgment = site.pop("_judgment", {})
+                if judgment.get("is_target"):
+                    pdf_path = generate_site_pdf(school_name, site, weather_alert)
+                    print(f"[PDF] 생성 완료: {pdf_path}")
+                    if not args.dry_run:
+                        upload_pdf_to_gdrive(pdf_path, gdrive_folder_id, gdrive_sa_json)
+                    target_alerts.append(f"- [{school_name}] {site['name']} ({site['distanceM']}m, {judgment.get('reason')})")
+
+            updated_schools.append(
+                {
+                    "id": cfg["id"],
+                    "name": school_name,
+                    "address": school_addr,
+                    "polygon": to_local_canvas_polygon(school_geojson, lon, lat),
+                    "sites": sites,
+                }
+            )
+    else:
+        print("[INFO] DATA_GO_KR_KEY 또는 VWORLD_API_KEY가 없어 기존 data.json의 학교/공사 목록을 유지합니다.")
+
+    if updated_schools:
+        data["schools"] = updated_schools
+
+    if target_alerts and not args.dry_run and not args.mock:
+        send_email_alert(
+            subject=f"[학교앞공사알리미] 안전성평가 대상 현장 {len(target_alerts)}건 감지",
+            body="다음 학교 주변에서 안전성평가 대상 공사가 감지되었습니다.\n\n" + "\n".join(target_alerts),
+        )
+
+    if args.dry_run:
+        print(f"[DRY-RUN] data.json 저장 생략 | 학교 {len(data.get('schools', []))}곳 | 기상특보: {weather_alert['title']}")
+    else:
+        DATA_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[{now_str}] 동기화 완료 (학교 {len(data.get('schools', []))}곳)")
+
+
+if __name__ == "__main__":
+    main()

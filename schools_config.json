@@ -1,0 +1,20 @@
+{
+  "schools": [
+    {
+      "id": "school-1",
+      "name": "화성 동탄중앙초등학교",
+      "schulKndCode": "02",
+      "sidoCode": "41",
+      "sggCode": "41590",
+      "sigunguCd": "41590",
+      "bjdongCd": "13300",
+      "address": "경기도 화성시 동탄반석로 172",
+      "parcelAddress": "경기도 화성시 반송동 91-1",
+      "pnu": "4159013300100910001",
+      "lat": 37.2007,
+      "lon": 127.0714,
+      "weatherRegion": "경기",
+      "kmaStnId": "109"
+    }
+  ]
+}
