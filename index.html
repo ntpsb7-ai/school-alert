@@ -56,6 +56,10 @@
           <label for="school-select" class="sr-only">학교 선택</label>
           <select id="school-select" class="w-full sm:w-56 text-sm font-medium bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
           </select>
+          <button id="btn-open-add-school" type="button" class="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 whitespace-nowrap transition" title="모니터링 학교 추가">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>학교 추가</span>
+          </button>
         </div>
 
         <div class="flex items-center gap-2">
@@ -477,6 +481,35 @@
     </div>
   </div>
 
+  <!-- Add School Modal -->
+  <div id="add-school-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-slate-900">모니터링 학교 추가</h3>
+        <button id="btn-close-add-school" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="add-school-form" class="space-y-3">
+        <div>
+          <label for="new-school-name" class="block text-xs font-semibold text-slate-700 mb-1">학교명 <span class="text-rose-500">*</span></label>
+          <input id="new-school-name" type="text" required placeholder="예: 청연중학교" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label for="new-school-address" class="block text-xs font-semibold text-slate-700 mb-1">학교 주소</label>
+          <input id="new-school-address" type="text" placeholder="예: 경기도 화성시 동탄순환대로22길 25" class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          추가된 학교는 현재 브라우저에 저장되며, 이후 <strong>수동 측정 판별</strong> 탭에서 주변 공사를 바로 등록할 수 있습니다. (무인 자동 수집 대상 추가는 <code>schools_config.json</code>에도 반영하세요.)
+        </p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btn-cancel-add-school" type="button" class="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200">취소</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700">추가하고 전환</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
@@ -821,7 +854,20 @@
 
     function renderSelectedSiteDetail() {
       const site = getSelectedSite();
-      if (!site) return;
+      if (!site) {
+        const badgeEl = document.getElementById("detail-badge");
+        badgeEl.textContent = "대기 중";
+        badgeEl.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold mb-1.5 bg-slate-100 text-slate-600";
+        document.getElementById("detail-title").textContent = "감지된 주변 공사가 없습니다";
+        document.getElementById("detail-address").textContent = "수동 측정 판별 탭에서 직접 현장을 등록할 수 있습니다.";
+        document.getElementById("detail-distance").textContent = "-";
+        document.getElementById("detail-height").textContent = "-";
+        document.getElementById("detail-type").textContent = "-";
+        const reasonBox = document.getElementById("detail-reason-box");
+        reasonBox.textContent = "현재 선택된 학교 주변 150m 이내에 등록된 공사가 없습니다.";
+        reasonBox.className = "rounded-lg p-3 text-xs leading-relaxed mb-3 border bg-slate-50 border-slate-200 text-slate-700";
+        return;
+      }
 
       const dist = simOverride ? simOverride.distanceM : site.distanceM;
       const height = simOverride ? simOverride.heightM : site.heightM;
@@ -1651,6 +1697,68 @@
       showToast(`'${newSite.name}' 현장이 모니터링 목록에 등록되었습니다.`, "success");
     });
 
+    // Add School Modal & LocalStorage Persistence
+    const CUSTOM_SCHOOLS_KEY = "edusafe_custom_schools_v1";
+    function loadCustomSchools() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_SCHOOLS_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    function saveCustomSchool(schoolObj) {
+      try {
+        const list = loadCustomSchools();
+        list.push(schoolObj);
+        localStorage.setItem(CUSTOM_SCHOOLS_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    const addSchoolModal = document.getElementById("add-school-modal");
+    document.getElementById("btn-open-add-school").addEventListener("click", () => {
+      addSchoolModal.classList.remove("hidden");
+      document.getElementById("new-school-name").focus();
+    });
+    const closeAddSchoolModal = () => addSchoolModal.classList.add("hidden");
+    document.getElementById("btn-close-add-school").addEventListener("click", closeAddSchoolModal);
+    document.getElementById("btn-cancel-add-school").addEventListener("click", closeAddSchoolModal);
+
+    document.getElementById("add-school-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("new-school-name").value.trim();
+      const address = document.getElementById("new-school-address").value.trim() || "주소 미입력";
+      if (!name) return;
+
+      const existing = appData.schools.find(s => s.name === name);
+      if (existing) {
+        currentSchoolId = existing.id;
+        selectedSiteId = existing.sites[0]?.id || null;
+        simOverride = null;
+        renderAll();
+        closeAddSchoolModal();
+        showToast(`'${name}' 학교가 이미 목록에 있어 해당 학교로 전환했습니다.`, "info");
+        return;
+      }
+
+      const newSchool = {
+        id: `custom-school-${Date.now()}`,
+        name,
+        address,
+        polygon: [[-45, -35], [45, -35], [45, 35], [-45, 35]],
+        sites: []
+      };
+      appData.schools.push(newSchool);
+      saveCustomSchool(newSchool);
+      currentSchoolId = newSchool.id;
+      selectedSiteId = null;
+      simOverride = null;
+      e.target.reset();
+      closeAddSchoolModal();
+      renderAll();
+      showToast(`'${name}' 학교가 추가되어 전환되었습니다.`, "success");
+    });
+
     // Init (Auto-load ./data.json when deployed on GitHub Pages; fallback to INITIAL_DATA locally)
     window.addEventListener("DOMContentLoaded", async () => {
       try {
@@ -1664,6 +1772,11 @@
           }
         }
       } catch (e) {}
+      loadCustomSchools().forEach(cs => {
+        if (!appData.schools.some(s => s.id === cs.id || s.name === cs.name)) {
+          appData.schools.push(cs);
+        }
+      });
       renderManualResult();
       renderAll();
     });

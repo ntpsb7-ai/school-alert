@@ -15,6 +15,38 @@
       "lon": 127.0714,
       "weatherRegion": "경기",
       "kmaStnId": "109"
+    },
+    {
+      "id": "school-2",
+      "name": "청연중학교",
+      "schulKndCode": "03",
+      "sidoCode": "41",
+      "sggCode": "41590",
+      "sigunguCd": "41590",
+      "bjdongCd": "13600",
+      "address": "경기도 화성시 동탄순환대로22길 25",
+      "parcelAddress": "경기도 화성시 영천동 731",
+      "pnu": "",
+      "lat": 37.2075,
+      "lon": 127.1052,
+      "weatherRegion": "경기",
+      "kmaStnId": "109"
+    },
+    {
+      "id": "school-3",
+      "name": "화성 청계초등학교",
+      "schulKndCode": "02",
+      "sidoCode": "41",
+      "sggCode": "41590",
+      "sigunguCd": "41590",
+      "bjdongCd": "13500",
+      "address": "경기도 화성시 동탄청계로 160",
+      "parcelAddress": "경기도 화성시 청계동 528",
+      "pnu": "",
+      "lat": 37.1972,
+      "lon": 127.1105,
+      "weatherRegion": "경기",
+      "kmaStnId": "109"
     }
   ]
 }
