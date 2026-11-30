@@ -358,15 +358,21 @@ def _parse_archhub_response(resp: requests.Response) -> tuple[int, list[dict[str
 _ARCHHUB_CACHE: dict[tuple[str, str], list[dict[str, Any]]] = {}
 
 
+def _clean_date8(val: Any) -> str:
+    """날짜 문자열에서 숫자 8자리(YYYYMMDD)만 추출합니다."""
+    s = "".join(ch for ch in str(val or "").strip() if ch.isdigit())
+    return s[:8] if len(s) >= 8 else ""
+
+
 def _is_active_construction(item: dict[str, Any], cutoff_yyyymmdd: str) -> bool:
-    """최근 3년 이내 허가(pmsDay)·착공(stcnsDay)된 건 중 사용승인일(useAprDay)이 비어 있는 진행 중 공사인지 판별합니다."""
-    use_apr_day = str(item.get("useAprDay") or "").strip()
+    """최근 3년 이내 허가(archPmsDay)·착공(realStcnsDay/stcnsSchedDay)된 건 중 사용승인일(useAprDay)이 비어 있는 진행 중 공사인지 판별합니다."""
+    use_apr_day = _clean_date8(item.get("useAprDay"))
     if use_apr_day:
         return False
     dates = []
-    for field in ("stcnsDay", "pmsDay"):
-        val = str(item.get(field) or "").strip()
-        if len(val) == 8 and val.isdigit():
+    for field in ("realStcnsDay", "archPmsDay", "stcnsSchedDay", "stcnsDay", "pmsDay"):
+        val = _clean_date8(item.get(field))
+        if val:
             dates.append(val)
     if not dates:
         return False
@@ -426,6 +432,13 @@ def fetch_archhub_permits(
         f"totalCount={total_count}건, 전체 수신={len(all_items)}건 ({pages_fetched}페이지), "
         f"최근 3년({cutoff} 이후) 미준공 진행중={len(active_items)}건"
     )
+    if all_items:
+        for s_idx, sample in enumerate(all_items[:3], start=1):
+            print(
+                f"  [SAMPLE {s_idx}] bldNm={sample.get('bldNm')!r} | platPlc={sample.get('platPlc')!r} | "
+                f"archPmsDay={sample.get('archPmsDay')!r} | realStcnsDay={sample.get('realStcnsDay')!r} | "
+                f"stcnsSchedDay={sample.get('stcnsSchedDay')!r} | useAprDay={sample.get('useAprDay')!r}"
+            )
     _ARCHHUB_CACHE[cache_key] = active_items
     return active_items
 
@@ -491,10 +504,10 @@ def build_sites_from_archhub(
         floors = f"지상 {grnd}층" + (f" / 지하 {ugrnd}층" if ugrnd > 0 else "")
 
         arch_gb = (item.get("archGbCdNm") or "신축공사").strip()
-        stcns_day = _fmt_yyyymmdd(item.get("stcnsDay"))
-        pms_day = _fmt_yyyymmdd(item.get("pmsDay"))
+        stcns_day = _fmt_yyyymmdd(item.get("realStcnsDay") or item.get("stcnsDay") or item.get("stcnsSchedDay"))
+        pms_day = _fmt_yyyymmdd(item.get("archPmsDay") or item.get("pmsDay"))
         use_apr_day = _fmt_yyyymmdd(item.get("useAprDay"))
-        status = "착공신고 완료" if stcns_day else ("건축허가 승인" if pms_day else "인허가 접수")
+        status = "착공신고 완료" if _clean_date8(item.get("realStcnsDay") or item.get("stcnsDay")) else ("건축허가 승인" if pms_day else "인허가 접수")
         period = f"{stcns_day or pms_day or '착공예정'} ~ {use_apr_day or '준공예정'}"
 
         contractor = (item.get("cnstrctNm") or item.get("bldrNm") or "").strip() or "미등록 (착공신고서 확인 필요)"
@@ -904,19 +917,24 @@ def main() -> None:
             if not school_geojson:
                 school_geojson = make_fallback_parcel_geojson(lon, lat, half_size_m=45.0)
 
+            sigungu_list = cfg.get("sigunguCds") or ([cfg["sigunguCd"]] if cfg.get("sigunguCd") else [])
             bjdong_list = cfg.get("bjdongCds") or ([cfg["bjdongCd"]] if cfg.get("bjdongCd") else [])
             permits: list[dict[str, Any]] = []
             seen_keys: set[str] = set()
-            for bj in bjdong_list:
-                for p in fetch_archhub_permits(
-                    sigungu_cd=cfg["sigunguCd"],
-                    bjdong_cd=bj,
-                    service_key=data_go_kr_key,
-                ):
-                    dedup_key = str(p.get("mgmPmsrgstPk") or f"{p.get('platPlc')}|{p.get('bldNm')}|{p.get('pmsDay')}")
-                    if dedup_key not in seen_keys:
-                        seen_keys.add(dedup_key)
-                        permits.append(p)
+            for sg in sigungu_list:
+                for bj in bjdong_list:
+                    for p in fetch_archhub_permits(
+                        sigungu_cd=sg,
+                        bjdong_cd=bj,
+                        service_key=data_go_kr_key,
+                    ):
+                        dedup_key = str(
+                            p.get("mgmPmsrgstPk")
+                            or f"{p.get('platPlc')}|{p.get('bldNm')}|{p.get('archPmsDay') or p.get('pmsDay')}"
+                        )
+                        if dedup_key not in seen_keys:
+                            seen_keys.add(dedup_key)
+                            permits.append(p)
 
             sites = build_sites_from_archhub(
                 permits=permits,
