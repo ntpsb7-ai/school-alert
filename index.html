@@ -53,14 +53,14 @@
   <!-- Top Navigation Bar -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
+      <button id="btn-brand-home" type="button" class="flex items-center gap-3 cursor-pointer text-left hover:opacity-85 transition focus:outline-none" title="처음 화면으로 이동">
         <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
           <i data-lucide="shield-check" class="w-5 h-5"></i>
         </div>
         <div>
           <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">학교앞공사알리미</h1>
         </div>
-      </div>
+      </button>
 
       <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
         <div class="flex items-center gap-2 flex-1 sm:flex-initial">
@@ -569,6 +569,36 @@
     </div>
   </div>
 
+  <!-- Cadastral Info & Admin Key Modal (Replaces browser prompt) -->
+  <div id="cadastral-info-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-bold text-slate-900">지적공부(연속지적도) 안내</h3>
+        <button id="btn-close-cadastral-modal" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-1.5">
+        <p class="text-base font-bold text-blue-950">현재 지적공부(연속지적도) 연동 준비 중입니다.</p>
+        <p class="text-sm text-blue-900 leading-relaxed">
+          브이월드(V-World) 지적공부 인증키 연동이 완료되면 실제 지도 위에 필지 경계선(연속지적도)이 바로 표시됩니다.
+        </p>
+      </div>
+      <details class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <summary class="text-sm font-semibold text-slate-700 cursor-pointer select-none">관리자 설정 (브이월드 인증키 직접 등록)</summary>
+        <form id="cadastral-key-form" class="mt-3 space-y-2.5">
+          <input id="admin-vworld-key-input" type="text" placeholder="발급받은 브이월드 인증키 입력" class="w-full text-sm bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <div class="flex justify-end">
+            <button type="submit" class="px-3.5 py-2 rounded-lg text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">키 저장 후 연속지적도 켜기</button>
+          </div>
+        </form>
+      </details>
+      <div class="flex justify-end">
+        <button id="btn-ok-cadastral-modal" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">확인</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
@@ -760,7 +790,7 @@
     }
 
     // --- Leaflet Real Map ---
-    const VWORLD_WMS_DEFAULT_KEY = ""; // 브이월드 인증키를 직접 넣거나, 브라우저에서 버튼 클릭 시 입력해 저장할 수 있습니다.
+    const DEFAULT_VWORLD_KEY = ""; // 관리자가 브이월드 인증키를 직접 입력하면 방문자도 바로 연속지적도를 볼 수 있습니다.
     const VWORLD_KEY_STORAGE = "edusafe_vworld_key_v1";
     let leafletMap = null;
     let streetLayer = null;
@@ -773,8 +803,8 @@
     let needsMapRecenter = false;
 
     function getVWorldKey() {
-      if (VWORLD_WMS_DEFAULT_KEY && VWORLD_WMS_DEFAULT_KEY.trim()) {
-        return VWORLD_WMS_DEFAULT_KEY.trim();
+      if (DEFAULT_VWORLD_KEY && DEFAULT_VWORLD_KEY.trim()) {
+        return DEFAULT_VWORLD_KEY.trim();
       }
       try {
         return (localStorage.getItem(VWORLD_KEY_STORAGE) || "").trim();
@@ -794,24 +824,18 @@
         btn.className = "px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition";
         btn.title = hasKey
           ? "클릭하면 브이월드 연속지적도(필지 경계선)를 겹쳐 표시합니다"
-          : "브이월드 인증키 설정 후 지적공부(연속지적도) 경계선을 표시합니다 (클릭하여 키 입력)";
+          : "현재 지적공부(연속지적도) 연동 준비 중입니다";
       }
     }
 
     function toggleCadastralLayer() {
       if (!leafletMap) return;
-      let key = getVWorldKey();
+      const key = getVWorldKey();
       if (!key) {
-        const entered = window.prompt(
-          "지적공부(연속지적도)를 표시하려면 브이월드(V-World) 오픈API 인증키가 필요합니다.\n발급받은 인증키를 입력해 주세요. (현재 브라우저에 저장됩니다)"
-        );
-        if (!entered || !entered.trim()) {
-          showToast("브이월드 인증키가 설정되지 않아 연속지적도를 표시할 수 없습니다.", "warning");
-          updateCadastralButtonUI();
-          return;
-        }
-        key = entered.trim();
-        try { localStorage.setItem(VWORLD_KEY_STORAGE, key); } catch (e) {}
+        document.getElementById("cadastral-info-modal").classList.remove("hidden");
+        showToast("현재 지적공부(연속지적도) 연동 준비 중입니다.");
+        updateCadastralButtonUI();
+        return;
       }
 
       if (cadastralActive) {
@@ -1605,6 +1629,29 @@
     }
 
     // --- Event Listeners ---
+    document.getElementById("btn-brand-home").addEventListener("click", () => {
+      needsMapRecenter = true;
+      switchTab("overview");
+      fitMapToSchool();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    const cadastralModal = document.getElementById("cadastral-info-modal");
+    const closeCadastralModal = () => cadastralModal.classList.add("hidden");
+    document.getElementById("btn-close-cadastral-modal").addEventListener("click", closeCadastralModal);
+    document.getElementById("btn-ok-cadastral-modal").addEventListener("click", closeCadastralModal);
+    document.getElementById("cadastral-key-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("admin-vworld-key-input");
+      const val = input.value.trim();
+      if (!val) return;
+      try { localStorage.setItem(VWORLD_KEY_STORAGE, val); } catch (err) {}
+      input.value = "";
+      closeCadastralModal();
+      cadastralActive = false;
+      toggleCadastralLayer();
+    });
+
     document.getElementById("school-select").addEventListener("change", (e) => {
       currentSchoolId = e.target.value;
       const school = getCurrentSchool();
