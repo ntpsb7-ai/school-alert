@@ -1,7 +1,7 @@
 """
-학교앞공사알리미 무인 자동 수집 · 경계 거리 계산 · 알림 · PDF 생성/업로드 스크립트
+학교앞공사알리미 매일 새벽 자동 확인 · 경계 거리 계산 · 알림 · PDF 생성/업로드 스크립트
 - GitHub Actions에서 매일 새벽 실행되며, 로컬에서는 --sample / --dry-run / --mock 옵션으로
-  샘플 학교 1곳 기준 테스트를 수행할 수 있습니다.
+  테스트를 수행할 수 있습니다.
 """
 from __future__ import annotations
 
@@ -15,8 +15,10 @@ from email.mime.text import MIMEText
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pyproj
 import requests
+import shapely
 from bs4 import BeautifulSoup
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
@@ -24,7 +26,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from shapely.geometry import Point, box, mapping, shape
-from shapely.ops import transform, unary_union
+from shapely.ops import nearest_points, unary_union
 
 KST = timezone(timedelta(hours=9))
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -35,6 +37,11 @@ ENV_PATH = BASE_DIR / ".env"
 
 _TO_5179 = pyproj.Transformer.from_crs("EPSG:4326", "EPSG:5179", always_xy=True).transform
 _TO_4326 = pyproj.Transformer.from_crs("EPSG:5179", "EPSG:4326", always_xy=True).transform
+
+
+def _reproject(geom, transformer):
+    """Shapely 2.x 호환 좌표 변환 헬퍼."""
+    return shapely.transform(geom, lambda coords: np.column_stack(transformer(coords[:, 0], coords[:, 1])))
 
 
 def load_dotenv_file(env_path: Path = ENV_PATH) -> None:
@@ -53,43 +60,62 @@ def load_dotenv_file(env_path: Path = ENV_PATH) -> None:
 
 
 def _decode_service_key(raw_key: str) -> str:
-    """공공데이터포털 인증키가 URL 인코딩되어 있어도 requests params에서 이중 인코딩되지 않도록 디코딩합니다."""
+    """공공데이터포털 인증키가 URL 인코딩되어 있어도 이중 인코딩되지 않도록 디코딩합니다."""
     return urllib.parse.unquote(raw_key.strip())
 
 
 def measure_boundary_distance_m(geojson_geom_a: dict, geojson_geom_b: dict) -> float:
-    """두 폴리곤(EPSG:4326)을 한국 표준 미터 좌표계(EPSG:5179)로 변환해 경계 간 최단 직선거리(m)를 계산합니다."""
-    geom_a_m = transform(_TO_5179, shape(geojson_geom_a))
-    geom_b_m = transform(_TO_5179, shape(geojson_geom_b))
+    """두 부지 경계(WGS84)를 미터 좌표계로 변환해 최단 직선거리(m)를 계산합니다."""
+    geom_a_m = _reproject(shape(geojson_geom_a), _TO_5179)
+    geom_b_m = _reproject(shape(geojson_geom_b), _TO_5179)
     return round(geom_a_m.distance(geom_b_m), 1)
 
 
-def to_local_canvas_polygon(geojson_geom: dict, origin_lon: float, origin_lat: float) -> list[list[float]]:
-    """EPSG:4326 GeoJSON 폴리곤을 학교 중심 기준 로컬 미터 좌표([x, -y])로 변환합니다 (index.html 캔버스 호환)."""
-    geom_m = transform(_TO_5179, shape(geojson_geom))
-    ox, oy = _TO_5179(origin_lon, origin_lat)
-    if geom_m.geom_type == "MultiPolygon":
-        geom_m = max(geom_m.geoms, key=lambda g: g.area)
-    if geom_m.geom_type != "Polygon":
-        return [[-15.0, -15.0], [15.0, -15.0], [15.0, 15.0], [-15.0, 15.0]]
-    coords = list(geom_m.exterior.coords)[:-1]
-    return [[round(x - ox, 1), round(-(y - oy), 1)] for x, y in coords]
+def compute_closest_line_latlng(geojson_geom_a: dict, geojson_geom_b: dict) -> list[list[float]]:
+    """두 부지 경계 간 최단 직선 구간의 시작·끝 위경도([[lat1, lon1], [lat2, lon2]])를 반환합니다."""
+    geom_a_m = _reproject(shape(geojson_geom_a), _TO_5179)
+    geom_b_m = _reproject(shape(geojson_geom_b), _TO_5179)
+    pt_a, pt_b = nearest_points(geom_a_m, geom_b_m)
+    lon1, lat1 = _TO_4326(pt_a.x, pt_a.y)
+    lon2, lat2 = _TO_4326(pt_b.x, pt_b.y)
+    return [[round(lat1, 6), round(lon1, 6)], [round(lat2, 6), round(lon2, 6)]]
+
+
+def to_wgs84_latlng_polygon(geojson_geom: dict) -> list[list[float]]:
+    """GeoJSON 폴리곤을 Leaflet용 [[lat, lon], ...] 배열로 변환합니다."""
+    geom = shape(geojson_geom)
+    if geom.geom_type == "MultiPolygon":
+        geom = max(geom.geoms, key=lambda g: g.area)
+    if geom.geom_type != "Polygon":
+        return []
+    coords = list(geom.exterior.coords)[:-1]
+    return [[round(lat, 6), round(lon, 6)] for lon, lat in coords]
 
 
 def make_fallback_parcel_geojson(lon: float, lat: float, half_size_m: float = 20.0) -> dict:
-    """지적도 폴리곤 조회 실패 시 중심 좌표 기준 사각형 폴리곤(EPSG:4326 GeoJSON)을 생성합니다."""
+    """지적도 경계 조회 실패 시 중심 좌표 기준 사각형 부지 경계(GeoJSON)를 생성합니다."""
     cx, cy = _TO_5179(lon, lat)
     rect_m = box(cx - half_size_m, cy - half_size_m, cx + half_size_m, cy + half_size_m)
-    return mapping(transform(_TO_4326, rect_m))
+    return mapping(_reproject(rect_m, _TO_4326))
 
 
 def judge_safety_assessment(distance_m: float, height_m: float = 0.0, excavation_m: float = 0.0) -> dict:
-    """교육시설 안전성평가 운영 기준 제4조에 따라 대상 여부를 판별합니다."""
+    """교육시설 안전성평가 운영 기준 제4조에 따라 대상 여부를 판별합니다.
+    - 4m 이내: 규모 무관 평가 대상
+    - 4m 초과 ~ 50m 이하: 이격거리 < 최고높이 또는 이격거리 < (1.5 * 굴착깊이 + 4.0m) 이면 평가 대상
+    """
     if distance_m <= 4.0:
-        return {"is_target": True, "level": "target", "reason": "학교경계 4m 이내 모든 건설공사"}
+        return {"is_target": True, "level": "target", "reason": "학교 담장(부지 경계) 4m 이내 모든 건설공사"}
     if distance_m <= 50.0:
-        if (height_m > 0 and distance_m < height_m) or (excavation_m > 0 and distance_m < excavation_m * 2):
-            return {"is_target": True, "level": "target", "reason": "4m 초과 50m 이하 영향거리 해당"}
+        if height_m > 0 and distance_m < height_m:
+            return {"is_target": True, "level": "target", "reason": f"4m 초과 50m 이하 구간 (최고높이 {height_m}m 미만 영향거리)"}
+        exc_limit = round(1.5 * excavation_m + 4.0, 1) if excavation_m > 0 else 0.0
+        if excavation_m > 0 and distance_m < exc_limit:
+            return {
+                "is_target": True,
+                "level": "target",
+                "reason": f"4m 초과 50m 이하 구간 (굴착영향거리 1.5×{excavation_m}+4.0={exc_limit}m 미만)",
+            }
     return {"is_target": False, "level": "advisory", "reason": "법적 비대상 (주변 공사 참고 알림)"}
 
 
@@ -153,7 +179,7 @@ def fetch_schoolinfo_metadata(school_cfg: dict[str, Any], api_key: str) -> dict[
 # 2. 브이월드(V-World) Geocoder & WFS 연속지적도
 # ---------------------------------------------------------------------------
 def vworld_geocode(address: str, api_key: str, addr_type: str = "PARCEL") -> tuple[float, float] | None:
-    """브이월드 Geocoder 2.0으로 주소를 (lon, lat) EPSG:4326 좌표로 변환합니다."""
+    """브이월드 Geocoder 2.0으로 주소를 (lon, lat) 위경도 좌표로 변환합니다."""
     if not (api_key and address):
         return None
     url = "https://api.vworld.kr/req/address"
@@ -186,11 +212,11 @@ def vworld_wfs_cadastral_polygon(
     pnu: str | None = None,
     domain: str = "http://localhost",
 ) -> dict | None:
-    """브이월드 WFS 연속지적도(부번/본번)에서 좌표 또는 PNU에 해당하는 필지 폴리곤(GeoJSON)을 조회합니다."""
+    """브이월드 WFS 연속지적도(부번/본번)에서 좌표 또는 PNU에 해당하는 필지 경계(GeoJSON)를 조회합니다."""
     if not api_key:
         return None
 
-    delta = 0.0012  # 약 100m 내외 BBOX
+    delta = 0.0012
     bbox = f"{lon - delta},{lat - delta},{lon + delta},{lat + delta}"
     url = "https://api.vworld.kr/req/wfs"
     pt = Point(lon, lat)
@@ -231,8 +257,7 @@ def vworld_wfs_cadastral_polygon(
             print(f"[WARN] 브이월드 WFS 조회 실패 ({typename}): {exc}")
 
     if matched_geoms:
-        merged = unary_union(matched_geoms)
-        return mapping(merged)
+        return mapping(unary_union(matched_geoms))
     return None
 
 
@@ -291,17 +316,22 @@ def _to_int(val: Any, default: int = 0) -> int:
         return default
 
 
+def _fmt_yyyymmdd(val: Any) -> str:
+    s = str(val or "").strip()
+    if len(s) == 8 and s.isdigit():
+        return f"{s[:4]}.{s[4:6]}.{s[6:8]}"
+    return ""
+
+
 def build_sites_from_archhub(
     permits: list[dict[str, Any]],
     school_geojson: dict,
-    school_lon: float,
-    school_lat: float,
     vworld_key: str,
     vworld_domain: str,
     max_distance_m: float,
     now_short: str,
 ) -> list[dict[str, Any]]:
-    """건축HUB 인허가 목록을 지오코딩·지적도 매칭·EPSG:5179 거리 계산 후 대시보드 site 포맷으로 변환합니다."""
+    """건축HUB 인허가 목록을 지오코딩·지적도 매칭·거리 계산 후 실제 지도(Leaflet) 포맷으로 변환합니다."""
     sites: list[dict[str, Any]] = []
     for idx, item in enumerate(permits, start=1):
         plat_plc = (item.get("platPlc") or "").strip()
@@ -329,9 +359,15 @@ def build_sites_from_archhub(
         floors = f"지상 {grnd}층" + (f" / 지하 {ugrnd}층" if ugrnd > 0 else "")
 
         arch_gb = (item.get("archGbCdNm") or "신축공사").strip()
-        stcns_day = (item.get("stcnsDay") or "").strip()
-        pms_day = (item.get("pmsDay") or "").strip()
+        stcns_day = _fmt_yyyymmdd(item.get("stcnsDay"))
+        pms_day = _fmt_yyyymmdd(item.get("pmsDay"))
+        use_apr_day = _fmt_yyyymmdd(item.get("useAprDay"))
         status = "착공신고 완료" if stcns_day else ("건축허가 승인" if pms_day else "인허가 접수")
+        period = f"{stcns_day or pms_day or '착공예정'} ~ {use_apr_day or '준공예정'}"
+
+        contractor = (item.get("cnstrctNm") or item.get("bldrNm") or "").strip() or "미등록 (착공신고서 확인 필요)"
+        site_manager = (item.get("siteMngrNm") or "").strip() or "현장대리인 확인 필요"
+        contact = (item.get("telNo") or "").strip() or "관할 지자체·시공사 확인 필요"
 
         judgment = judge_safety_assessment(dist_m, height_m, excavation_m)
         sites.append(
@@ -341,13 +377,20 @@ def build_sites_from_archhub(
                 "address": plat_plc,
                 "type": arch_gb,
                 "status": status,
+                "contractor": contractor,
+                "siteManager": site_manager,
+                "contact": contact,
+                "period": period,
                 "distanceM": dist_m,
                 "heightM": height_m,
                 "floors": floors,
                 "excavationM": excavation_m,
-                "polygon": to_local_canvas_polygon(site_geojson, school_lon, school_lat),
+                "lat": round(site_lat, 6),
+                "lon": round(site_lon, 6),
+                "boundaryLatLng": to_wgs84_latlng_polygon(site_geojson),
+                "closestLine": compute_closest_line_latlng(school_geojson, site_geojson),
                 "detectedAt": now_short,
-                "channel": "이메일 알림 대기" if judgment["is_target"] else "참고 알림 대상",
+                "channel": "이메일 자동 알림 대기" if judgment["is_target"] else "주변 참고 알림 대상",
                 "read": False,
                 "_judgment": judgment,
             }
@@ -464,7 +507,7 @@ def generate_site_pdf(
     pdf_path = output_dir / f"safety_report_{safe_school}_{safe_site}_{date_tag}.pdf"
 
     c = canvas.Canvas(str(pdf_path), pagesize=A4)
-    width, height = A4
+    _, height = A4
     y = height - 25 * mm
 
     def draw_line(text: str, size: int = 11, gap: float = 7 * mm) -> None:
@@ -481,11 +524,13 @@ def generate_site_pdf(
     draw_line(f"1. 대상 학교: {school_name}", size=12)
     draw_line(f"2. 공사 현장명: {site.get('name', '-')}")
     draw_line(f"3. 현장 주소: {site.get('address', '-')}")
-    draw_line(f"4. 공사 구분 / 상태: {site.get('type', '-')} / {site.get('status', '-')}")
-    draw_line(f"5. 학교 경계 이격거리(EPSG:5179): {site.get('distanceM', '-')} m")
-    draw_line(f"6. 건축 규모: {site.get('floors', '-')} (최고높이 {site.get('heightM', 0)} m, 굴착 {site.get('excavationM', 0)} m)")
-    draw_line(f"7. 법적 판정 결과: {'안전성평가 대상' if judgment['is_target'] else '비대상 (참고)'} - {judgment['reason']}")
-    draw_line(f"8. 기상 특보 상태: {weather_alert.get('title', '정상')}", gap=10 * mm)
+    draw_line(f"4. 공사 구분 / 인허가 상태: {site.get('type', '-')} / {site.get('status', '-')}")
+    draw_line(f"5. 시공사 / 현장대리인: {site.get('contractor', '-')} / {site.get('siteManager', '-')} ({site.get('contact', '-')})")
+    draw_line(f"6. 공사 기간: {site.get('period', '-')}")
+    draw_line(f"7. 학교 담장(부지 경계) 기준 이격거리: {site.get('distanceM', '-')} m")
+    draw_line(f"8. 건축 규모: {site.get('floors', '-')} (최고높이 {site.get('heightM', 0)} m, 굴착 {site.get('excavationM', 0)} m)")
+    draw_line(f"9. 법적 판정 결과: {'안전성평가 대상' if judgment['is_target'] else '비대상 (참고)'} - {judgment['reason']}")
+    draw_line(f"10. 기상 특보 상태: {weather_alert.get('title', '정상')}", gap=10 * mm)
 
     draw_line("[교육시설 안전성평가 운영 기준 제6조 - 6대 안전대책 체크리스트]", size=11)
     checklist = [
@@ -548,7 +593,7 @@ def send_email_alert(subject: str, body: str) -> None:
 # 오프라인 샘플 검증용 Mock 데이터 생성기 (--mock)
 # ---------------------------------------------------------------------------
 def run_mock_sample_pipeline(school_cfg: dict[str, Any], now_short: str, max_distance_m: float) -> dict[str, Any]:
-    """API 키 없이도 EPSG:5179 경계 거리 계산·판정·PDF 생성을 로컬에서 검증합니다."""
+    """API 키 없이도 경계 거리 계산·굴착영향거리(1.5*깊이+4.0m) 판정·PDF 생성을 로컬에서 검증합니다."""
     lon = float(school_cfg.get("lon", 127.0714))
     lat = float(school_cfg.get("lat", 37.2007))
     school_geojson = make_fallback_parcel_geojson(lon, lat, half_size_m=45.0)
@@ -556,33 +601,42 @@ def run_mock_sample_pipeline(school_cfg: dict[str, Any], now_short: str, max_dis
     cx, cy = _TO_5179(lon, lat)
     sample_permits = [
         {
-            "name": "동탄역 인근 주상복합 신축공사 (모의검증)",
-            "address": "경기도 화성시 반송동 92-1",
+            "name": "인근 주상복합 신축공사 (모의검증)",
+            "address": f"{school_cfg.get('address', '')} 인근 필지",
             "type": "신축공사",
             "status": "착공신고 완료",
+            "contractor": "(주)동탄종합건설",
+            "siteManager": "김철수 현장소장",
+            "contact": "031-8015-2401",
+            "period": "2026.11.01 ~ 2028.05.31",
             "heightM": 38.5,
             "floors": "지상 12층 / 지하 3층",
             "excavationM": 11.0,
-            "geom_m": box(cx + 48.2, cy - 25.0, cx + 90.0, cy + 25.0),  # 경계 기준 약 3.2m
+            "geom_m": box(cx + 48.2, cy - 25.0, cx + 90.0, cy + 25.0),
         },
         {
-            "name": "반송동 근린생활시설 해체공사 (모의검증)",
-            "address": "경기도 화성시 반송동 88-3",
+            "name": "근린생활시설 해체공사 (모의검증)",
+            "address": f"{school_cfg.get('address', '')} 남측 필지",
             "type": "해체공사",
             "status": "해체허가 승인",
+            "contractor": "한빛해체산업(주)",
+            "siteManager": "이영호 대리인",
+            "contact": "031-8015-3190",
+            "period": "2026.11.15 ~ 2027.01.30",
             "heightM": 31.0,
             "floors": "지상 5층",
             "excavationM": 0.0,
-            "geom_m": box(cx - 110.0, cy - 85.0, cx - 65.0, cy - 55.0),  # 경계 기준 약 22.4m
+            "geom_m": box(cx - 110.0, cy - 85.0, cx - 65.0, cy - 55.0),
         },
     ]
 
     sites = []
     for idx, item in enumerate(sample_permits, start=1):
-        site_geojson = mapping(transform(_TO_4326, item["geom_m"]))
+        site_geojson = mapping(_reproject(item["geom_m"], _TO_4326))
         dist_m = measure_boundary_distance_m(school_geojson, site_geojson)
         if dist_m > max_distance_m:
             continue
+        centroid = shape(site_geojson).centroid
         judgment = judge_safety_assessment(dist_m, item["heightM"], item["excavationM"])
         sites.append(
             {
@@ -591,11 +645,18 @@ def run_mock_sample_pipeline(school_cfg: dict[str, Any], now_short: str, max_dis
                 "address": item["address"],
                 "type": item["type"],
                 "status": item["status"],
+                "contractor": item["contractor"],
+                "siteManager": item["siteManager"],
+                "contact": item["contact"],
+                "period": item["period"],
                 "distanceM": dist_m,
                 "heightM": item["heightM"],
                 "floors": item["floors"],
                 "excavationM": item["excavationM"],
-                "polygon": to_local_canvas_polygon(site_geojson, lon, lat),
+                "lat": round(centroid.y, 6),
+                "lon": round(centroid.x, 6),
+                "boundaryLatLng": to_wgs84_latlng_polygon(site_geojson),
+                "closestLine": compute_closest_line_latlng(school_geojson, site_geojson),
                 "detectedAt": now_short,
                 "channel": "로컬 모의 검증 완료",
                 "read": False,
@@ -607,7 +668,9 @@ def run_mock_sample_pipeline(school_cfg: dict[str, Any], now_short: str, max_dis
         "id": school_cfg["id"],
         "name": school_cfg["name"],
         "address": school_cfg["address"],
-        "polygon": to_local_canvas_polygon(school_geojson, lon, lat),
+        "lat": round(lat, 6),
+        "lon": round(lon, 6),
+        "boundaryLatLng": to_wgs84_latlng_polygon(school_geojson),
         "sites": sites,
     }
 
@@ -712,8 +775,6 @@ def main() -> None:
             sites = build_sites_from_archhub(
                 permits=permits,
                 school_geojson=school_geojson,
-                school_lon=lon,
-                school_lat=lat,
                 vworld_key=vworld_key,
                 vworld_domain=vworld_domain,
                 max_distance_m=args.max_distance,
@@ -734,7 +795,9 @@ def main() -> None:
                     "id": cfg["id"],
                     "name": school_name,
                     "address": school_addr,
-                    "polygon": to_local_canvas_polygon(school_geojson, lon, lat),
+                    "lat": round(lat, 6),
+                    "lon": round(lon, 6),
+                    "boundaryLatLng": to_wgs84_latlng_polygon(school_geojson),
                     "sites": sites,
                 }
             )
