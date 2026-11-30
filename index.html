@@ -188,6 +188,7 @@
             <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-base font-semibold">
               <button id="btn-map-street" type="button" class="px-2.5 py-1 rounded-md bg-slate-900 text-white transition">일반 지도</button>
               <button id="btn-map-satellite" type="button" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">위성 지도</button>
+              <button id="btn-map-cadastral" type="button" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition" title="브이월드 인증키 설정 후 지적공부(연속지적도) 경계선을 표시합니다">지적공부(연속지적도)</button>
             </div>
             <button id="btn-map-zoom-in" type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-bold text-lg" title="확대">+</button>
             <button id="btn-map-zoom-out" type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-bold text-lg" title="축소">−</button>
@@ -806,14 +807,92 @@
     }
 
     // --- Leaflet Real Map ---
+    const VWORLD_WMS_DEFAULT_KEY = ""; // 브이월드 인증키를 직접 넣거나, 브라우저에서 버튼 클릭 시 입력해 저장할 수 있습니다.
+    const VWORLD_KEY_STORAGE = "edusafe_vworld_key_v1";
     let leafletMap = null;
     let streetLayer = null;
     let satelliteLayer = null;
+    let cadastralLayer = null;
+    let cadastralActive = false;
     let overlayGroup = null;
     let currentMapType = "street";
     let addSchoolMode = false;
     let tempSchoolMarker = null;
     let needsMapRecenter = false;
+
+    function getVWorldKey() {
+      if (VWORLD_WMS_DEFAULT_KEY && VWORLD_WMS_DEFAULT_KEY.trim()) {
+        return VWORLD_WMS_DEFAULT_KEY.trim();
+      }
+      try {
+        return (localStorage.getItem(VWORLD_KEY_STORAGE) || "").trim();
+      } catch (e) {
+        return "";
+      }
+    }
+
+    function updateCadastralButtonUI() {
+      const btn = document.getElementById("btn-map-cadastral");
+      if (!btn) return;
+      const hasKey = !!getVWorldKey();
+      if (cadastralActive && hasKey) {
+        btn.className = "px-2.5 py-1 rounded-md bg-blue-600 text-white transition";
+        btn.title = "지적공부(연속지적도) 표시 중 — 클릭하면 끕니다";
+      } else {
+        btn.className = "px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition";
+        btn.title = hasKey
+          ? "클릭하면 브이월드 연속지적도(필지 경계선)를 겹쳐 표시합니다"
+          : "브이월드 인증키 설정 후 지적공부(연속지적도) 경계선을 표시합니다 (클릭하여 키 입력)";
+      }
+    }
+
+    function toggleCadastralLayer() {
+      if (!leafletMap) return;
+      let key = getVWorldKey();
+      if (!key) {
+        const entered = window.prompt(
+          "지적공부(연속지적도)를 표시하려면 브이월드(V-World) 오픈API 인증키가 필요합니다.\n발급받은 인증키를 입력해 주세요. (현재 브라우저에 저장됩니다)"
+        );
+        if (!entered || !entered.trim()) {
+          showToast("브이월드 인증키가 설정되지 않아 연속지적도를 표시할 수 없습니다.", "warning");
+          updateCadastralButtonUI();
+          return;
+        }
+        key = entered.trim();
+        try { localStorage.setItem(VWORLD_KEY_STORAGE, key); } catch (e) {}
+      }
+
+      if (cadastralActive) {
+        if (cadastralLayer && leafletMap.hasLayer(cadastralLayer)) {
+          leafletMap.removeLayer(cadastralLayer);
+        }
+        cadastralActive = false;
+        updateCadastralButtonUI();
+        showToast("지적공부(연속지적도) 레이어를 껐습니다.");
+        return;
+      }
+
+      if (cadastralLayer && leafletMap.hasLayer(cadastralLayer)) {
+        leafletMap.removeLayer(cadastralLayer);
+      }
+      cadastralLayer = L.tileLayer.wms("https://api.vworld.kr/req/wms", {
+        layers: "lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun",
+        styles: "lp_pa_cbnd_bonbun,lp_pa_cbnd_bubun",
+        format: "image/png",
+        transparent: true,
+        version: "1.3.0",
+        crs: L.CRS.EPSG3857,
+        key: key,
+        domain: window.location.origin,
+        opacity: 0.85,
+        zIndex: 20,
+        attribution: "© V-World 연속지적도"
+      });
+      cadastralLayer.addTo(leafletMap);
+      cadastralActive = true;
+      updateCadastralButtonUI();
+      showToast("지적공부(연속지적도) 경계선을 지도에 표시했습니다.", "success");
+    }
 
     function getSchoolLatLng(school) {
       const lat = Number(school?.lat) || 37.2007;
@@ -931,6 +1010,7 @@
 
       streetLayer.addTo(leafletMap);
       overlayGroup = L.layerGroup().addTo(leafletMap);
+      updateCadastralButtonUI();
 
       leafletMap.on("click", (e) => {
         if (!addSchoolMode) return;
@@ -1568,6 +1648,7 @@
     // Map Controls
     document.getElementById("btn-map-street").addEventListener("click", () => setMapBaseLayer("street"));
     document.getElementById("btn-map-satellite").addEventListener("click", () => setMapBaseLayer("satellite"));
+    document.getElementById("btn-map-cadastral").addEventListener("click", toggleCadastralLayer);
     document.getElementById("btn-map-zoom-in").addEventListener("click", () => leafletMap && leafletMap.zoomIn());
     document.getElementById("btn-map-zoom-out").addEventListener("click", () => leafletMap && leafletMap.zoomOut());
     document.getElementById("btn-map-fit").addEventListener("click", fitMapToSchool);
