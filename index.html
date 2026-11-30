@@ -58,14 +58,7 @@
           <i data-lucide="shield-check" class="w-5 h-5"></i>
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">학교앞공사알리미</h1>
-            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-sm font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-              매일 새벽 자동 확인
-            </span>
-          </div>
-          <p class="text-sm text-slate-500" id="sync-status-text">매일 새벽 자동 확인 · 최근 확인: 2026-11-30 03:00</p>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">학교앞공사알리미</h1>
         </div>
       </div>
 
@@ -74,6 +67,10 @@
           <label for="school-select" class="sr-only">학교 선택</label>
           <select id="school-select" class="w-full sm:w-64 text-lg font-medium bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
           </select>
+          <button id="btn-open-add-school" type="button" class="inline-flex items-center gap-1 px-3 py-2 text-sm font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 whitespace-nowrap transition" title="모니터링 학교 추가">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>학교 추가</span>
+          </button>
         </div>
 
         <div class="flex items-center gap-2">
@@ -182,7 +179,7 @@
         <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-slate-900">학교 주변 공사 실제 지도</h2>
-            <p class="text-sm text-slate-500">마우스 휠·터치로 확대/축소하고 공사 구역을 누르면 상세 정보를 확인합니다</p>
+            <p class="text-sm text-slate-500">지도의 학교 위치를 클릭하면 바로 학교를 추가할 수 있으며, 공사 구역을 누르면 상세 정보를 확인합니다</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-base font-semibold">
@@ -196,16 +193,7 @@
               <i data-lucide="crosshair" class="w-4 h-4"></i>
               <span>학교 중심</span>
             </button>
-            <button id="btn-map-add-school-mode" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-base font-semibold transition" title="지도를 클릭해 새 학교 추가">
-              <i data-lucide="map-pin-plus" class="w-4 h-4"></i>
-              <span>학교 추가 (지도 클릭)</span>
-            </button>
           </div>
-        </div>
-
-        <div id="map-add-school-banner" class="hidden px-4 py-2.5 bg-emerald-600 text-white text-base font-semibold flex items-center justify-between gap-2">
-          <span>지도에서 추가할 학교의 위치를 클릭하세요. (클릭한 위치의 주소가 자동으로 채워집니다)</span>
-          <button id="btn-cancel-map-add-mode" type="button" class="px-2.5 py-1 rounded-md bg-white/20 hover:bg-white/30 text-base font-bold shrink-0">취소</button>
         </div>
 
         <div class="relative flex-1 min-h-[420px]">
@@ -816,7 +804,6 @@
     let cadastralActive = false;
     let overlayGroup = null;
     let currentMapType = "street";
-    let addSchoolMode = false;
     let tempSchoolMarker = null;
     let needsMapRecenter = false;
 
@@ -909,22 +896,21 @@
       ];
     }
 
-    function setAddSchoolMode(enabled) {
-      addSchoolMode = enabled;
-      const btn = document.getElementById("btn-map-add-school-mode");
-      const banner = document.getElementById("map-add-school-banner");
-      if (enabled) {
-        banner.classList.remove("hidden");
-        btn.className = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700 text-base font-semibold transition";
-        btn.innerHTML = `<i data-lucide="x-circle" class="w-4 h-4"></i><span>지도 클릭 대기 중</span>`;
-        if (leafletMap) leafletMap.getContainer().style.cursor = "crosshair";
-      } else {
-        banner.classList.add("hidden");
-        btn.className = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-base font-semibold transition";
-        btn.innerHTML = `<i data-lucide="map-pin-plus" class="w-4 h-4"></i><span>학교 추가 (지도 클릭)</span>`;
-        if (leafletMap) leafletMap.getContainer().style.cursor = "";
-      }
-      if (window.lucide) lucide.createIcons();
+    async function geocodeKoreanAddress(query) {
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1&accept-language=ko`;
+        const resp = await fetch(url, { headers: { "Accept": "application/json" } });
+        if (!resp.ok) return null;
+        const rows = await resp.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          return {
+            lat: Number(parseFloat(rows[0].lat).toFixed(6)),
+            lng: Number(parseFloat(rows[0].lon).toFixed(6)),
+            displayName: rows[0].display_name || ""
+          };
+        }
+      } catch (e) {}
+      return null;
     }
 
     async function reverseGeocodeKorean(lat, lng) {
@@ -1013,8 +999,6 @@
       updateCadastralButtonUI();
 
       leafletMap.on("click", (e) => {
-        if (!addSchoolMode) return;
-        setAddSchoolMode(false);
         openAddSchoolModalAt(e.latlng.lat, e.latlng.lng);
       });
     }
@@ -1075,8 +1059,7 @@
         color: "#2563eb",
         weight: 2.5,
         fillColor: "#3b82f6",
-        fillOpacity: 0.22,
-        interactive: !addSchoolMode
+        fillOpacity: 0.22
       }).bindTooltip(`<strong>${school.name}</strong><br/>학교 담장(부지 경계)`, { sticky: true }).addTo(overlayGroup);
 
       // Construction Sites
@@ -1099,7 +1082,6 @@
 
         poly.bindTooltip(`<strong>${site.name}</strong><br/>이격거리 ${Number(site.distanceM).toFixed(1)}m (${res.isTarget ? "평가 대상" : "참고"})`, { sticky: true });
         poly.on("click", (ev) => {
-          if (addSchoolMode) return;
           L.DomEvent.stopPropagation(ev);
           selectedSiteId = site.id;
           renderAll(false);
@@ -1608,7 +1590,6 @@
     }
 
     function renderAll(shouldRecenterMap = false) {
-      document.getElementById("sync-status-text").textContent = `매일 새벽 자동 확인 · 최근 확인: ${appData.lastSync || "-"}`;
       renderTodayTodoBanner();
       renderWeatherBanner();
       renderSchoolSelect();
@@ -1652,8 +1633,6 @@
     document.getElementById("btn-map-zoom-in").addEventListener("click", () => leafletMap && leafletMap.zoomIn());
     document.getElementById("btn-map-zoom-out").addEventListener("click", () => leafletMap && leafletMap.zoomOut());
     document.getElementById("btn-map-fit").addEventListener("click", fitMapToSchool);
-    document.getElementById("btn-map-add-school-mode").addEventListener("click", () => setAddSchoolMode(!addSchoolMode));
-    document.getElementById("btn-cancel-map-add-mode").addEventListener("click", () => setAddSchoolMode(false));
 
     document.querySelectorAll(".alert-filter-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -2006,16 +1985,23 @@
         tempSchoolMarker = null;
       }
     };
+    document.getElementById("btn-open-add-school").addEventListener("click", () => {
+      document.getElementById("new-school-lat").value = "";
+      document.getElementById("new-school-lng").value = "";
+      document.getElementById("new-school-coords-label").textContent = "주소 또는 학교명으로 자동 검색 (지도 직접 클릭도 가능)";
+      document.getElementById("new-school-name").value = "";
+      document.getElementById("new-school-address").value = "";
+      addSchoolModal.classList.remove("hidden");
+      document.getElementById("new-school-name").focus();
+    });
     document.getElementById("btn-close-add-school").addEventListener("click", closeAddSchoolModal);
     document.getElementById("btn-cancel-add-school").addEventListener("click", closeAddSchoolModal);
 
-    document.getElementById("add-school-form").addEventListener("submit", (e) => {
+    document.getElementById("add-school-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = document.getElementById("new-school-name").value.trim();
-      const address = document.getElementById("new-school-address").value.trim() || "주소 미입력";
-      const clickedLat = parseFloat(document.getElementById("new-school-lat").value);
-      const clickedLng = parseFloat(document.getElementById("new-school-lng").value);
-      if (!name || Number.isNaN(clickedLat) || Number.isNaN(clickedLng)) return;
+      let address = document.getElementById("new-school-address").value.trim();
+      if (!name) return;
 
       const existing = appData.schools.find(s => s.name === name);
       if (existing) {
@@ -2028,14 +2014,34 @@
         return;
       }
 
+      let lat = parseFloat(document.getElementById("new-school-lat").value);
+      let lng = parseFloat(document.getElementById("new-school-lng").value);
+      if (Number.isNaN(lat) || Number.isNaN(lng)) {
+        const geo = await geocodeKoreanAddress(address || name);
+        if (geo) {
+          lat = geo.lat;
+          lng = geo.lng;
+          if (!address && geo.displayName) address = geo.displayName;
+        } else if (leafletMap) {
+          const c = leafletMap.getCenter();
+          lat = Number(c.lat.toFixed(6));
+          lng = Number(c.lng.toFixed(6));
+        } else {
+          const [fallbackLat, fallbackLng] = getSchoolLatLng(getCurrentSchool());
+          lat = fallbackLat;
+          lng = fallbackLng;
+        }
+      }
+      if (!address) address = `위도 ${lat}, 경도 ${lng}`;
+
       const newSchool = {
         id: `custom-school-${Date.now()}`,
         name,
         address,
-        lat: clickedLat,
-        lon: clickedLng,
-        lng: clickedLng,
-        boundaryLatLng: buildDefaultSchoolBoundary(clickedLat, clickedLng),
+        lat,
+        lon: lng,
+        lng,
+        boundaryLatLng: buildDefaultSchoolBoundary(lat, lng),
         sites: []
       };
       appData.schools.push(newSchool);
@@ -2046,7 +2052,7 @@
       e.target.reset();
       closeAddSchoolModal();
       renderAll(true);
-      showToast(`'${name}' 학교가 지도 위치(${clickedLat}, ${clickedLng})에 추가되었습니다.`, "success");
+      showToast(`'${name}' 학교가 추가되어 지도가 이동했습니다.`, "success");
     });
 
     // --- Init ---
