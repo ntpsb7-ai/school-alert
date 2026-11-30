@@ -524,19 +524,19 @@
         <div class="lg:col-span-5 space-y-4">
           <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm">
             <div class="flex items-center justify-between mb-1">
-              <h3 class="text-base sm:text-lg font-bold text-blue-900">학교 준비 · 체크 서류 (별지 제10~15호)</h3>
-              <span class="px-2 py-0.5 rounded-full text-sm font-bold bg-blue-50 text-blue-700 border border-blue-200">학교 담당</span>
+              <h3 class="text-base sm:text-lg font-bold text-blue-900">학교 준비 · 체크 서류 (학교·교육청 작성/확인)</h3>
+              <span class="px-2 py-0.5 rounded-full text-sm font-bold bg-blue-50 text-blue-700 border border-blue-200">학교·교육청</span>
             </div>
-            <p class="text-sm text-slate-500 mb-3">학교에서 직접 작성·확인하고 교육청/안전원에 제출·보관하는 서류입니다.</p>
+            <p class="text-sm text-slate-500 mb-3">학교 및 관할 교육청에서 작성·통보·이행 확인하는 법정 서류입니다.</p>
             <div id="school-docs-container" class="space-y-2"></div>
           </div>
 
           <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm">
             <div class="flex items-center justify-between mb-1">
-              <h3 class="text-base sm:text-lg font-bold text-slate-900">시공사 제출 서류 (별지 제1~9호)</h3>
+              <h3 class="text-base sm:text-lg font-bold text-slate-900">시공사 제출 서류 (별지 제1~9호·12~14호)</h3>
               <span class="px-2 py-0.5 rounded-full text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">시공사 제출</span>
             </div>
-            <p class="text-sm text-slate-500 mb-3">착공 전 시공사가 평가 완료 후 학교 및 교육청에 제출해야 하는 서류입니다.</p>
+            <p class="text-sm text-slate-500 mb-3">시공사가 착공 전 평가 완료 후 14일 이내 학교 및 관할 교육청에 제출해야 하는 서류입니다.</p>
             <div id="contractor-docs-container" class="space-y-2"></div>
           </div>
 
@@ -694,19 +694,18 @@
     ];
 
     const SCHOOL_DOCS_TEMPLATE = [
-      { id: "sdoc-10", formNo: "별지 제10호", title: "교육시설 안전성평가 이행확인서", note: "시공사 평가 이행 여부 학교장 최종 확인" },
-      { id: "sdoc-11", formNo: "별지 제11호", title: "교육시설 사전조사 및 현황 점검표", note: "착공 전 학교 건물·담장·옹벽 사전 상태 기록" },
-      { id: "sdoc-12", formNo: "별지 제12호", title: "안전성평가 결과 검토 의견서", note: "학교 측 보완 요구 사항 및 검토 의견 작성" },
-      { id: "sdoc-13", formNo: "별지 제13호", title: "통학로 및 학생 안전관리 점검표", note: "등·하교 동선 분리 및 신호수 배치 실태 확인" },
-      { id: "sdoc-14", formNo: "별지 제14호", title: "안전성평가 결과검토 신청서", note: "관할 교육청 및 한국교육시설안전원 제출용" },
-      { id: "sdoc-15", formNo: "별지 제15호", title: "착공 후 이행실태 정기점검 기록부", note: "공사 기간 중 안전대책 준수 여부 지속 점검" }
+      { id: "sdoc-10", formNo: "별지 제10호", title: "안전성평가 검토 결과 통보서", note: "서류 접수일로부터 14일 이내 시공사에 통보" },
+      { id: "sdoc-11", formNo: "별지 제11호", title: "안전성 보완 요청서", note: "보완이 필요할 때 별지 제10호와 함께 통보" },
+      { id: "sdoc-15", formNo: "별지 제15호", title: "안전 확보 요청서", note: "시공사가 보완 조치를 이행하지 않을 때 인허가 기관·지자체에 제출" },
+      { id: "sdoc-feasibility", formNo: "타당성 검토 의뢰", title: "한국교육시설안전원 타당성 검토 요청", note: "전문 검토 필요 시 안전원에 타당성 검토 의뢰" },
+      { id: "sdoc-followup", formNo: "보완 접수 확인", title: "시공사 보완 조치 계획서·결과서 수령 및 이행 확인", note: "시공사가 낸 별지 제13호(보완 조치 계획서·3일 이내) 및 제14호(보완 조치 결과서) 수령·이행 확인" }
     ];
 
     const CONTRACTOR_DOCS_TEMPLATE = [
-      { id: "cdoc-1", formNo: "별지 제1~3호", title: "교육시설 안전성평가서 및 사업 개요서", note: "평가 총괄표, 공사 개요, 현장대리인 연락망 포함", keywords: ["안전성평가서", "사업 개요", "별지 제1호", "별지 제2호", "별지 제3호"] },
-      { id: "cdoc-2", formNo: "별지 제4~5호", title: "건축허가/착공신고서 사본 및 지반·흙막이 도서", note: "지반조사보고서, 흙막이 설계도서 및 구조검토서", keywords: ["건축허가", "착공신고", "지반조사", "흙막이", "별지 제4호", "별지 제5호"] },
-      { id: "cdoc-3", formNo: "별지 제6~7호", title: "안전시설·화재·악천후 작업중지 계획서", note: "방호시설, 화재 예방, 기상특보 시 작업 제한 기준", keywords: ["화재", "작업중지", "안전시설", "별지 제6호", "별지 제7호"] },
-      { id: "cdoc-4", formNo: "별지 제8~9호", title: "통학로 안전 확보 배치도 및 시공자 서약서", note: "공사차량 동선도, 가설시설물 배치도, 안전이행 서약서", keywords: ["통학로", "배치도", "서약서", "별지 제8호", "별지 제9호"] }
+      { id: "cdoc-1", formNo: "별지 제1호~제4호", title: "안전성평가 결과보고서, 세부항목별 평가서, 계획 및 현황 분석서, 공사개요서", note: "도면·공정표 포함 (착공 전 평가 완료 후 14일 이내 제출)", keywords: ["결과보고서", "세부항목별 평가서", "현황 분석서", "공사개요서", "별지 제1호", "별지 제2호", "별지 제3호", "별지 제4호"] },
+      { id: "cdoc-2", formNo: "별지 제5호~제6호", title: "지하 매설물 및 굴착공사 분석서(굴착 시), 해체공사 영향 조사서(해체 시)", note: "지하 굴착 또는 건축물 해체 공사가 포함된 경우 필수 제출", keywords: ["지하 매설물", "굴착공사", "해체공사", "영향 조사서", "별지 제5호", "별지 제6호"] },
+      { id: "cdoc-3", formNo: "별지 제7호~제9호", title: "가설공사 안전관리 계획서, 화재 안전 및 비상조치 계획서, 통학로 안전 계획서", note: "가시설·화재·비상조치 및 학생 통학로 안전 대책 포함", keywords: ["가설공사", "화재 안전", "비상조치", "통학로 안전", "별지 제7호", "별지 제8호", "별지 제9호"] },
+      { id: "cdoc-4", formNo: "별지 제12호~제14호", title: "(해당 시) 재검토 요청 사유서(7일 이내), 보완 조치 계획서(3일 이내)·결과서", note: "검토 결과 이의(재검토) 또는 보완 요청을 받은 경우 기한 내 제출", keywords: ["재검토", "보완 조치 계획서", "보완 조치 결과서", "별지 제12호", "별지 제13호", "별지 제14호"], optional: true }
     ];
 
     // --- App State ---
@@ -1538,7 +1537,7 @@
         !item.keywords.some(kw => normalized.includes(kw))
       );
       const missingForms = CONTRACTOR_DOCS_TEMPLATE.filter(doc =>
-        !doc.keywords.some(kw => normalized.includes(kw))
+        !doc.optional && !doc.keywords.some(kw => normalized.includes(kw))
       );
 
       const isPass = missingSafety.length === 0 && missingForms.length === 0;
@@ -1818,7 +1817,7 @@
       y += 30;
       ctx.fillStyle = "#0f172a";
       ctx.font = "bold 24px 'Noto Sans KR', sans-serif";
-      ctx.fillText("4. 학교 준비 서류 (별지 제10~15호)", 60, y);
+      ctx.fillText("4. 학교 준비 · 체크 서류 (학교·교육청 작성/확인)", 60, y);
       y += 42;
       ctx.font = "19px 'Noto Sans KR', sans-serif";
       SCHOOL_DOCS_TEMPLATE.forEach(doc => {
@@ -1831,7 +1830,7 @@
       y += 28;
       ctx.fillStyle = "#0f172a";
       ctx.font = "bold 24px 'Noto Sans KR', sans-serif";
-      ctx.fillText("5. 시공사 제출 서류 (별지 제1~9호) — 착공 전 평가 완료 후 14일 이내 제출", 60, y);
+      ctx.fillText("5. 시공사 제출 서류 (착공 전 평가 완료 후 14일 이내 제출)", 60, y);
       y += 42;
       ctx.font = "19px 'Noto Sans KR', sans-serif";
       CONTRACTOR_DOCS_TEMPLATE.forEach(doc => {
