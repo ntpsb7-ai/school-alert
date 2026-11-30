@@ -136,8 +136,8 @@
       </div>
     </section>
 
-    <!-- KPI Cards (3 Core Metrics) -->
-    <section class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4" aria-label="핵심 요약 지표">
+    <!-- KPI Cards (3 Core Metrics — Hidden on Checklist Tab) -->
+    <section id="kpi-cards-section" class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4" aria-label="핵심 요약 지표">
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
         <div>
           <span class="text-sm font-medium text-slate-500">안전성평가 대상</span>
@@ -391,183 +391,141 @@
       </div>
     </section>
 
-    <!-- TAB 4: Checklist, Separated Docs, D-Day Calculator & Contractor Doc Auto-Review -->
-    <section id="view-checklist" class="tab-view hidden space-y-5">
-      <!-- Legal Submission Deadline & D-Day Calculator -->
-      <div class="bg-amber-50 rounded-xl border border-amber-300 p-4 shadow-sm space-y-3">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="flex items-start gap-2.5">
-            <span class="p-2 rounded-lg bg-amber-500 text-white shrink-0 mt-0.5">
-              <i data-lucide="calendar-clock" class="w-4 h-4"></i>
-            </span>
-            <div>
-              <h2 class="text-base font-bold text-amber-950">법적 제출 기한 및 검토·보완 마감 D-Day 계산기</h2>
-              <p class="text-sm text-amber-900 mt-0.5">
-                <strong>제출 기한:</strong> 착공 전 안전성평가 완료 후 <strong>14일 이내 관할 교육청 및 학교장 제출</strong> (미실시·미보고 시 과태료 부과 대상)
-              </p>
+    <!-- TAB 4: Simplified 3-Step Sequential Checklist & Document Review -->
+    <section id="view-checklist" class="tab-view hidden space-y-4">
+      <!-- Top 1-Line Summary Bar -->
+      <div class="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-sm space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span id="checklist-summary-text" class="text-base font-bold text-slate-900">대상 현장: -</span>
+            <span class="text-slate-300 hidden sm:inline">|</span>
+            <span id="dday-summary-badge" class="px-2.5 py-0.5 rounded-full text-sm font-bold bg-blue-100 text-blue-800">검토 마감 D-14</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btn-toggle-receipt-edit" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+              <i data-lucide="calendar" class="w-4 h-4"></i>
+              <span>접수일 수정</span>
+            </button>
+            <button id="btn-generate-pdf-top" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">
+              <i data-lucide="file-down" class="w-4 h-4"></i>
+              <span>PDF 저장</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact Inline Receipt Date Editor (Hidden by default) -->
+        <div id="receipt-edit-row" class="hidden pt-2.5 border-t border-slate-200 flex flex-wrap items-center gap-3 text-sm">
+          <label for="dday-receipt-date" class="font-semibold text-slate-700">시공사 서류 접수일:</label>
+          <input id="dday-receipt-date" type="date" class="text-sm bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <span class="text-slate-600">검토 마감일(14일 이내): <strong id="dday-review-date" class="text-slate-900">-</strong></span>
+          <button id="btn-close-receipt-edit" type="button" class="ml-auto px-2.5 py-1 rounded-md text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200">닫기</button>
+        </div>
+      </div>
+
+      <!-- STEP 1: Contractor Document Review (Auto PDF vs Manual Check Toggle) -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-sm font-bold">1</span>
+            <span>1단계. 시공사 서류 검토</span>
+          </h2>
+          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-sm font-semibold">
+            <button id="btn-review-mode-auto" type="button" class="px-3 py-1.5 rounded-md bg-slate-900 text-white transition">자동 검토 (PDF 업로드)</button>
+            <button id="btn-review-mode-manual" type="button" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">직접 체크 검토</button>
+          </div>
+        </div>
+
+        <!-- Mode A: Auto PDF/TXT Review -->
+        <div id="panel-review-auto" class="space-y-3">
+          <p class="text-sm text-slate-600">
+            시공사가 제출한 안전성평가서(PDF 또는 TXT)를 올리면 브라우저에서 6대 안전대책 및 별지 서류 누락 여부를 자동 판별합니다.
+          </p>
+          <input id="doc-review-file" type="file" accept=".pdf,.txt,application/pdf,text/plain" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-slate-200 rounded-lg p-2" />
+
+          <div id="doc-review-result" class="hidden space-y-3 pt-3 border-t border-slate-200">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="doc-review-status-badge" class="px-3 py-1 rounded-full text-sm font-bold"></span>
+              <span id="doc-review-meta" class="text-sm text-slate-500"></span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div class="text-sm font-bold text-slate-900 mb-1.5">부족한 내용 (6대 안전대책)</div>
+                <ul id="doc-review-missing-safety" class="text-sm text-slate-700 space-y-1 list-disc list-inside"></ul>
+              </div>
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div class="text-sm font-bold text-slate-900 mb-1.5">추가 요구 서류 (별지 제1~9호)</div>
+                <ul id="doc-review-missing-forms" class="text-sm text-slate-700 space-y-1 list-disc list-inside"></ul>
+              </div>
+            </div>
+
+            <div class="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-bold text-indigo-950">K-에듀파인 공문용 보완 요청 복사 문구</span>
+                <button id="btn-copy-edufine" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">
+                  <i data-lucide="copy" class="w-4 h-4"></i>
+                  <span>공문 문구 복사</span>
+                </button>
+              </div>
+              <textarea id="doc-review-edufine-text" rows="4" readonly class="w-full text-sm bg-white border border-indigo-200 rounded-lg p-2.5 text-slate-800 leading-relaxed focus:outline-none"></textarea>
             </div>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-amber-200/80 items-end">
-          <div>
-            <label for="dday-receipt-date" class="block text-sm font-semibold text-amber-950 mb-1">시공사 서류 접수일</label>
-            <input id="dday-receipt-date" type="date" class="w-full text-sm bg-white border border-amber-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <!-- Mode B: Direct Manual Checklist Review -->
+        <div id="panel-review-manual" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div id="manual-doc-checklist-container" class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          <div id="manual-review-result-box" class="lg:col-span-5 rounded-xl border p-4 space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- STEP 2: 6 Core Safety Measures Checklist -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-sm font-bold">2</span>
+            <span>2단계. 6대 안전대책 체크</span>
+            <span class="text-sm font-normal text-slate-500">(운영기준 제6조)</span>
+          </h2>
+          <div class="flex items-center gap-2.5">
+            <span id="checklist-progress-text" class="text-sm font-bold text-blue-700">0/6 완료</span>
+            <button id="btn-copy-checklist" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              <span>점검 현황 복사</span>
+            </button>
           </div>
-          <div class="bg-white rounded-lg border border-amber-200 px-3 py-2">
-            <div class="text-sm text-slate-500">검토 마감일 (접수 후 14일)</div>
-            <div class="flex items-center justify-between mt-0.5">
-              <span id="dday-review-date" class="text-sm font-bold text-slate-900">-</span>
-              <span id="dday-review-badge" class="px-2 py-0.5 rounded-full text-sm font-bold bg-blue-100 text-blue-700">-</span>
-            </div>
+        </div>
+
+        <div id="checklist-items-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- STEP 3: School Official Document Processing Order (3 Concise Lines) -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-sm font-bold">3</span>
+          <span>3단계. 학교 공문 처리 순서</span>
+        </h2>
+
+        <div class="space-y-2 text-base">
+          <div class="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950">
+            <span class="px-2.5 py-0.5 rounded-md text-sm font-bold bg-emerald-600 text-white shrink-0">정상 시</span>
+            <span><strong>별지 제10호 통보</strong> (서류 접수 후 14일 이내 시공사에 검토 결과 통보)</span>
           </div>
-          <div>
-            <label for="dday-supplement-date" class="block text-sm font-semibold text-amber-950 mb-1">보완 요청일 (해당 시 입력)</label>
-            <input id="dday-supplement-date" type="date" class="w-full text-sm bg-white border border-amber-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <div class="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-950">
+            <span class="px-2.5 py-0.5 rounded-md text-sm font-bold bg-amber-600 text-white shrink-0">보완 필요 시</span>
+            <span><strong>별지 제11호 보완 요청</strong> (시공사 3일 이내 보완 조치 계획서 제출 확인)</span>
           </div>
-          <div class="bg-white rounded-lg border border-amber-200 px-3 py-2">
-            <div class="text-sm text-slate-500">보완 마감일 (요청 후 3일)</div>
-            <div class="flex items-center justify-between mt-0.5">
-              <span id="dday-supp-date" class="text-sm font-bold text-slate-900">-</span>
-              <span id="dday-supp-badge" class="px-2 py-0.5 rounded-full text-sm font-bold bg-slate-100 text-slate-600">미입력</span>
-            </div>
+          <div class="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-950">
+            <span class="px-2.5 py-0.5 rounded-md text-sm font-bold bg-rose-600 text-white shrink-0">미이행 시</span>
+            <span><strong>별지 제15호 지자체 안전 확보 요청</strong> (시공사 미이행 시 인허가 기관·지자체 제출)</span>
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <!-- Left: 6 Core Safety Checklist + Auto-Review of Contractor Docs -->
-        <div class="lg:col-span-7 space-y-5">
-          <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div>
-                <h2 class="text-lg font-bold text-slate-900">6대 안전대책 사전 점검 체크리스트</h2>
-                <p class="text-sm text-slate-500 mt-0.5">「교육시설 안전성평가 운영 기준」 제6조(안전대책) 기준</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button id="btn-copy-checklist" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                  <span>점검 현황 복사</span>
-                </button>
-                <button id="btn-generate-pdf-top" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">
-                  <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-                  <span>PDF 바로 다운로드</span>
-                </button>
-              </div>
-            </div>
-
-            <div id="checklist-site-banner" class="mb-4 p-3 rounded-lg bg-blue-50 border border-blue-200 text-sm text-blue-900 flex flex-wrap items-center justify-between gap-2"></div>
-
-            <div class="mb-4">
-              <div class="flex justify-between text-sm font-medium text-slate-600 mb-1">
-                <span>사전 점검 진행률</span>
-                <span id="checklist-progress-text" class="font-bold text-blue-700">0%</span>
-              </div>
-              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div id="checklist-progress-bar" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <div id="checklist-items-container" class="space-y-2.5"></div>
-          </div>
-
-          <!-- Contractor Document Auto-Review (pdf.js / txt) -->
-          <div class="bg-white rounded-xl border border-indigo-200 p-4 sm:p-5 shadow-sm space-y-3">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-1.5">
-                  <i data-lucide="file-search" class="w-4 h-4 text-indigo-600"></i>
-                  시공사 제출 서류 자동 검토 (PDF · 텍스트)
-                </h3>
-                <p class="text-sm text-slate-500 mt-0.5">
-                  시공사가 제출한 안전성평가서(PDF 또는 TXT)를 올리면 브라우저에서 내용을 자동 분석해 6대 안전대책 및 별지 제1~9호 누락 여부를 판별합니다. (파일은 외부 서버로 전송되지 않습니다)
-                </p>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <input id="doc-review-file" type="file" accept=".pdf,.txt,application/pdf,text/plain" class="block flex-1 text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-200 rounded-lg p-1.5" />
-            </div>
-
-            <div id="doc-review-result" class="hidden space-y-3 pt-2 border-t border-slate-200">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span id="doc-review-status-badge" class="px-2.5 py-1 rounded-full text-sm font-bold"></span>
-                <span id="doc-review-meta" class="text-sm text-slate-500"></span>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                  <div class="text-sm font-bold text-slate-900 mb-1.5">부족한 내용 (6대 안전대책)</div>
-                  <ul id="doc-review-missing-safety" class="text-sm text-slate-700 space-y-1 list-disc list-inside"></ul>
-                </div>
-                <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                  <div class="text-sm font-bold text-slate-900 mb-1.5">추가 요구 서류 (별지 제1~9호)</div>
-                  <ul id="doc-review-missing-forms" class="text-sm text-slate-700 space-y-1 list-disc list-inside"></ul>
-                </div>
-              </div>
-
-              <div class="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-sm font-bold text-indigo-950">K-에듀파인 공문용 보완 요청 복사 문구</span>
-                  <button id="btn-copy-edufine" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">
-                    <i data-lucide="copy" class="w-3 h-3"></i>
-                    <span>공문 문구 복사</span>
-                  </button>
-                </div>
-                <textarea id="doc-review-edufine-text" rows="5" readonly class="w-full text-sm bg-white border border-indigo-200 rounded-lg p-2.5 text-slate-800 leading-relaxed focus:outline-none"></textarea>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right: Separated Documents (School vs Contractor) & Direct PDF Download -->
-        <div class="lg:col-span-5 space-y-4">
-          <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-1">
-              <h3 class="text-base sm:text-lg font-bold text-blue-900">학교 준비 · 체크 서류 (학교·교육청 작성/확인)</h3>
-              <span class="px-2 py-0.5 rounded-full text-sm font-bold bg-blue-50 text-blue-700 border border-blue-200">학교·교육청</span>
-            </div>
-            <p class="text-sm text-slate-500 mb-3">학교 및 관할 교육청에서 작성·통보·이행 확인하는 법정 서류입니다.</p>
-            <div id="school-docs-container" class="space-y-2"></div>
-          </div>
-
-          <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-1">
-              <h3 class="text-base sm:text-lg font-bold text-slate-900">시공사 제출 서류 (별지 제1~9호·12~14호)</h3>
-              <span class="px-2 py-0.5 rounded-full text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">시공사 제출</span>
-            </div>
-            <p class="text-sm text-slate-500 mb-3">시공사가 착공 전 평가 완료 후 14일 이내 학교 및 관할 교육청에 제출해야 하는 서류입니다.</p>
-            <div id="contractor-docs-container" class="space-y-2"></div>
-          </div>
-
-          <!-- Direct Download Card (No folder picker popup) -->
-          <div class="bg-white rounded-xl border border-blue-200 p-4 shadow-sm space-y-2.5">
-            <h3 class="text-base font-bold text-slate-900 flex items-center gap-1.5">
-              <i data-lucide="download" class="w-4 h-4 text-blue-600"></i>
-              점검표·기초서류 PDF 다운로드
-            </h3>
-            <p class="text-sm text-slate-600">폴더 지정 팝업 없이 데스크톱 <strong>기본 다운로드 폴더</strong>에 즉시 저장됩니다.</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button id="btn-generate-pdf" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">
-                <i data-lucide="file-check-2" class="w-4 h-4"></i>
-                <span>선택 현장 PDF 저장</span>
-              </button>
-              <button id="btn-batch-save-pdf" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
-                <i data-lucide="files" class="w-4 h-4"></i>
-                <span>대상 현장 일괄 저장</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 1-Line Law & KOIES Latest Reference Bar (Moved from standalone Updates tab) -->
+      <!-- 1-Line Original Law & KOIES Reference Links -->
       <div id="law-reference-bar" class="bg-slate-100 rounded-xl border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-sm font-bold bg-emerald-100 text-emerald-800">최신 기준 일치</span>
-          <span id="law-reference-text">법령(교육시설 안전성평가 운영 기준) · 한국교육시설안전원 별지서식 최신 확인 완료</span>
-        </div>
-        <div class="flex items-center gap-3 font-semibold text-blue-700">
+        <span id="law-reference-text">「교육시설 안전성평가 운영 기준」 법령 및 별지서식 원문 확인</span>
+        <div class="flex items-center gap-4 font-semibold text-blue-700">
           <a href="https://www.law.go.kr/%ED%96%89%EC%A0%95%EA%B7%9C%EC%B9%99/%EA%B5%90%EC%9C%A1%EC%8B%9C%EC%84%A4%EC%95%88%EC%A0%84%EC%84%B1%ED%8F%89%EA%B0%80%EC%9A%B4%EC%98%81%EA%B8%B0%EC%A4%80" target="_blank" rel="noopener noreferrer" class="hover:underline">국가법령정보센터 원문 ↗</a>
           <a href="https://www.koies.or.kr/00086" target="_blank" rel="noopener noreferrer" class="hover:underline">한국교육시설안전원 자료실 ↗</a>
         </div>
@@ -685,12 +643,20 @@
     };
 
     const CHECKLIST_TEMPLATE = [
-      { id: "chk-1", title: "1. 교육시설 사전조사 결과 및 점검 계획", desc: "공사 전 학교 건물 균열·침하·옹벽 상태 사전조사 및 정기 계측 계획 확인", keywords: ["사전조사", "균열", "계측", "점검 계획"] },
-      { id: "chk-2", title: "2. 인접대지 지반 안전 계획", desc: "지반조사 결과, 흙막이 가시설 공법 및 지하 굴착 시 인접 지반 침하 방지 대책", keywords: ["지반", "흙막이", "굴착", "침하", "가시설"] },
-      { id: "chk-3", title: "3. 공사장 주변 안전시설 설치 계획", desc: "방음벽·가설울타리·낙하물 방지망 및 타워크레인 선회 반경 안전 조치", keywords: ["안전시설", "낙하물", "울타리", "방음벽", "가림막", "크레인"] },
-      { id: "chk-4", title: "4. 공사장 화재 안전관리 계획", desc: "용접·절단 작업 시 불티 비산 방지, 소화기 비치 및 학교 비상 대피 연락망 구축", keywords: ["화재", "소화기", "용접", "대피", "소방"] },
-      { id: "chk-5", title: "5. 악천후로 인한 작업 중지 등 작업 제한 계획", desc: "강풍·호우·폭설 특보 시 외부 비계·크레인·굴착 작업 중지 기준 수립", keywords: ["악천후", "강풍", "호우", "폭설", "작업 중지", "작업중지"] },
-      { id: "chk-6", title: "6. 통학로 안전 확보 계획", desc: "등·하교 시간대 공사차량 출입 통제, 신호수 배치, 보행로 물리적 분리 계획", keywords: ["통학로", "신호수", "등교", "하교", "보행로", "차량 통제"] }
+      { id: "chk-1", shortTitle: "1. 사전조사", title: "1. 교육시설 사전조사 결과 및 점검 계획", keywords: ["사전조사", "균열", "계측", "점검 계획"] },
+      { id: "chk-2", shortTitle: "2. 지반안전", title: "2. 인접대지 지반 안전 계획", keywords: ["지반", "흙막이", "굴착", "침하", "가시설"] },
+      { id: "chk-3", shortTitle: "3. 주변안전시설", title: "3. 공사장 주변 안전시설 설치 계획", keywords: ["안전시설", "낙하물", "울타리", "방음벽", "가림막", "크레인"] },
+      { id: "chk-4", shortTitle: "4. 화재안전", title: "4. 공사장 화재 안전관리 계획", keywords: ["화재", "소화기", "용접", "대피", "소방"] },
+      { id: "chk-5", shortTitle: "5. 악천후 작업제한", title: "5. 악천후로 인한 작업 중지 등 작업 제한 계획", keywords: ["악천후", "강풍", "호우", "폭설", "작업 중지", "작업중지"] },
+      { id: "chk-6", shortTitle: "6. 통학로 안전", title: "6. 통학로 안전 확보 계획", keywords: ["통학로", "신호수", "등교", "하교", "보행로", "차량 통제"] }
+    ];
+
+    const MANUAL_REVIEW_DOCS = [
+      { id: "m-1", formNo: "별지 1·2호", title: "결과·세부평가서", required: true },
+      { id: "m-2", formNo: "별지 3·4호", title: "현황·공사개요서", required: true },
+      { id: "m-3", formNo: "별지 7·8호", title: "가설·화재계획", required: true },
+      { id: "m-4", formNo: "별지 9호", title: "통학로 안전 계획", required: true },
+      { id: "m-5", formNo: "별지 5·6호", title: "굴착·해체 (해당 시)", required: false }
     ];
 
     const SCHOOL_DOCS_TEMPLATE = [
@@ -1387,22 +1353,100 @@
       });
     }
 
+    function setReviewMode(mode) {
+      const btnAuto = document.getElementById("btn-review-mode-auto");
+      const btnManual = document.getElementById("btn-review-mode-manual");
+      const panelAuto = document.getElementById("panel-review-auto");
+      const panelManual = document.getElementById("panel-review-manual");
+      if (mode === "manual") {
+        panelAuto.classList.add("hidden");
+        panelManual.classList.remove("hidden");
+        btnManual.className = "px-3 py-1.5 rounded-md bg-slate-900 text-white transition";
+        btnAuto.className = "px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition";
+      } else {
+        panelManual.classList.add("hidden");
+        panelAuto.classList.remove("hidden");
+        btnAuto.className = "px-3 py-1.5 rounded-md bg-slate-900 text-white transition";
+        btnManual.className = "px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition";
+      }
+    }
+
     function renderChecklistAndDocs() {
       const school = getCurrentSchool();
       const site = getSelectedSite();
-      const banner = document.getElementById("checklist-site-banner");
+      const summaryEl = document.getElementById("checklist-summary-text");
 
       if (!site) {
-        banner.innerHTML = `<span>대상 학교: <strong>${school.name}</strong> (등록된 주변 공사가 없어 기본 체크리스트를 표시합니다)</span>`;
+        summaryEl.textContent = `대상 현장: ${school.name} - 등록된 공사 없음`;
       } else {
-        const res = evaluateSite(site);
-        banner.innerHTML = `
-          <span>대상 현장: <strong>${school.name} ↔ ${site.name}</strong> (이격거리 ${Number(site.distanceM).toFixed(1)}m)</span>
-          <span class="px-2 py-0.5 rounded-full font-semibold ${res.isTarget ? "bg-rose-600 text-white" : "bg-amber-600 text-white"}">${res.badgeText}</span>
-        `;
+        summaryEl.textContent = `대상 현장: ${school.name} - ${site.name} (${Number(site.distanceM).toFixed(1)}m)`;
       }
 
       const siteKeyPrefix = site ? site.id : school.id;
+
+      // Step 1-B: Direct Manual Checklist Review
+      const manualContainer = document.getElementById("manual-doc-checklist-container");
+      manualContainer.innerHTML = MANUAL_REVIEW_DOCS.map(doc => {
+        const key = `${siteKeyPrefix}_${doc.id}`;
+        const isChecked = !!docPrepared[key];
+        return `
+          <label class="flex items-center gap-2.5 p-3 rounded-lg border ${isChecked ? "border-emerald-300 bg-emerald-50/50" : "border-slate-200 hover:bg-slate-50"} cursor-pointer transition">
+            <input type="checkbox" data-mdoc-key="${key}" class="mdoc-box w-4 h-4 accent-blue-600 rounded cursor-pointer shrink-0" ${isChecked ? "checked" : ""} />
+            <span class="text-sm font-semibold ${isChecked ? "text-emerald-900" : "text-slate-800"}">
+              <span class="text-blue-700 mr-1">${doc.formNo}</span>${doc.title}
+            </span>
+          </label>
+        `;
+      }).join("");
+
+      manualContainer.querySelectorAll(".mdoc-box").forEach(cb => {
+        cb.addEventListener("change", () => {
+          docPrepared[cb.dataset.mdocKey] = cb.checked;
+          try { localStorage.setItem("edusafe_doc_v1", JSON.stringify(docPrepared)); } catch (e) {}
+          renderChecklistAndDocs();
+        });
+      });
+
+      const missingRequired = MANUAL_REVIEW_DOCS.filter(doc => doc.required && !docPrepared[`${siteKeyPrefix}_${doc.id}`]);
+      const resultBox = document.getElementById("manual-review-result-box");
+      const siteName = site ? site.name : "인접 건설공사 현장";
+
+      if (missingRequired.length === 0) {
+        resultBox.className = "lg:col-span-5 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2.5";
+        resultBox.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-3 py-1 rounded-full text-sm font-bold bg-emerald-600 text-white">통과 (적합)</span>
+            <span class="text-sm font-semibold text-emerald-800">필수 서류 확인 완료</span>
+          </div>
+          <p class="text-sm text-emerald-950 leading-relaxed">필수 별지 서류(1·2·3·4·7·8·9호)가 모두 확인되었습니다. 3단계에서 <strong>별지 제10호 통보서</strong>를 14일 이내 시공사에 통보하세요.</p>
+        `;
+      } else {
+        const missingListText = missingRequired.map(d => `${d.formNo} ${d.title}`).join(", ");
+        const edufineMsg = `1. 관련: 「교육시설 등의 안전 및 유지관리 등에 관한 법률」 및 교육시설 안전성평가 운영 기준\n2. 귀 사에서 제출한 '${school.name}' 인근 '${siteName}' 안전성평가 서류를 검토한 결과 아래 필수 서류가 누락·미흡하여 보완을 요청합니다.\n  가. 보완·추가 제출 서류: ${missingListText}\n3. 보완 조치 계획서(별지 제13호)를 요청일로부터 3일 이내에 제출하여 주시기 바랍니다. 끝.`;
+
+        resultBox.className = "lg:col-span-5 rounded-xl border border-rose-200 bg-rose-50/60 p-4 space-y-3";
+        resultBox.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-3 py-1 rounded-full text-sm font-bold bg-rose-600 text-white">보완 필요 (미체크 항목 있음)</span>
+            <span class="text-sm font-bold text-rose-700">${missingRequired.length}건 미확인</span>
+          </div>
+          <div class="text-sm text-rose-950">
+            <div class="font-bold mb-1">누락 의심 서류:</div>
+            <ul class="list-disc list-inside space-y-0.5 text-rose-900">
+              ${missingRequired.map(d => `<li>${d.formNo} ${d.title}</li>`).join("")}
+            </ul>
+          </div>
+          <button id="btn-copy-manual-edufine" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 transition">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>공문 요청 문구 복사</span>
+          </button>
+        `;
+        document.getElementById("btn-copy-manual-edufine").addEventListener("click", () => {
+          copyToClipboard(edufineMsg, "누락 서류가 포함된 공문 보완 요청 문구를 복사했습니다.");
+        });
+      }
+
+      // Step 2: 6 Core Safety Measures (Clean horizontal/grid checkboxes)
       const container = document.getElementById("checklist-items-container");
       let doneCount = 0;
 
@@ -1411,19 +1455,14 @@
         const isChecked = !!checkedItems[key];
         if (isChecked) doneCount++;
         return `
-          <label class="flex items-start gap-3 p-3 rounded-lg border ${isChecked ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 hover:bg-slate-50"} cursor-pointer transition">
-            <input type="checkbox" data-chk-key="${key}" class="chk-box mt-0.5 w-4 h-4 accent-blue-600 rounded cursor-pointer" ${isChecked ? "checked" : ""} />
-            <div>
-              <div class="text-sm sm:text-base font-semibold ${isChecked ? "line-through text-slate-500" : "text-slate-900"}">${item.title}</div>
-              <div class="text-sm text-slate-500 mt-0.5">${item.desc}</div>
-            </div>
+          <label class="flex items-center gap-2.5 px-3.5 py-3 rounded-lg border ${isChecked ? "border-emerald-300 bg-emerald-50/50" : "border-slate-200 hover:bg-slate-50"} cursor-pointer transition">
+            <input type="checkbox" data-chk-key="${key}" class="chk-box w-4 h-4 accent-blue-600 rounded cursor-pointer shrink-0" ${isChecked ? "checked" : ""} />
+            <span class="text-base font-semibold ${isChecked ? "line-through text-slate-500" : "text-slate-900"}">${item.shortTitle}</span>
           </label>
         `;
       }).join("");
 
-      const pct = Math.round((doneCount / CHECKLIST_TEMPLATE.length) * 100);
-      document.getElementById("checklist-progress-text").textContent = `${pct}% (${doneCount}/${CHECKLIST_TEMPLATE.length})`;
-      document.getElementById("checklist-progress-bar").style.width = `${pct}%`;
+      document.getElementById("checklist-progress-text").textContent = `${doneCount}/${CHECKLIST_TEMPLATE.length} 완료`;
 
       container.querySelectorAll(".chk-box").forEach(cb => {
         cb.addEventListener("change", () => {
@@ -1433,83 +1472,42 @@
         });
       });
 
-      const renderDocList = (targetId, docs) => {
-        const el = document.getElementById(targetId);
-        el.innerHTML = docs.map(doc => {
-          const key = `${siteKeyPrefix}_${doc.id}`;
-          const isReady = !!docPrepared[key];
-          return `
-            <label class="flex items-start justify-between gap-2 p-2.5 rounded-lg border ${isReady ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 hover:bg-slate-50"} cursor-pointer">
-              <div class="flex items-start gap-2.5">
-                <input type="checkbox" data-doc-key="${key}" class="doc-box mt-0.5 w-4 h-4 accent-emerald-600 rounded cursor-pointer" ${isReady ? "checked" : ""} />
-                <div>
-                  <div class="text-sm font-bold text-slate-900"><span class="text-blue-700 mr-1">[${doc.formNo}]</span>${doc.title}</div>
-                  <div class="text-sm text-slate-500 mt-0.5">${doc.note}</div>
-                </div>
-              </div>
-              <span class="px-2 py-0.5 rounded text-sm font-semibold shrink-0 ${isReady ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}">${isReady ? "확인완료" : "미확인"}</span>
-            </label>
-          `;
-        }).join("");
-
-        el.querySelectorAll(".doc-box").forEach(cb => {
-          cb.addEventListener("change", () => {
-            docPrepared[cb.dataset.docKey] = cb.checked;
-            try { localStorage.setItem("edusafe_doc_v1", JSON.stringify(docPrepared)); } catch (e) {}
-            renderChecklistAndDocs();
-          });
-        });
-      };
-
-      renderDocList("school-docs-container", SCHOOL_DOCS_TEMPLATE);
-      renderDocList("contractor-docs-container", CONTRACTOR_DOCS_TEMPLATE);
-
-      // Update 1-line Law & KOIES Reference Bar
-      const lastChk = appData.lastSync || "최근 확인 완료";
-      document.getElementById("law-reference-text").textContent =
-        `법제처 국가법령정보센터 · 한국교육시설안전원 별지서식(1~15호) 최신 기준 확인 (${lastChk})`;
+      if (window.lucide) lucide.createIcons();
     }
 
-    // --- D-Day Calculator (14 days review / 3 days supplement) ---
+    // --- D-Day Calculator (14 days review deadline in 1-line summary bar) ---
     function updateDDayCalculator() {
       const receiptInput = document.getElementById("dday-receipt-date").value;
-      const suppInput = document.getElementById("dday-supplement-date").value;
+      const dateEl = document.getElementById("dday-review-date");
+      const badgeEl = document.getElementById("dday-summary-badge");
+      if (!receiptInput) {
+        dateEl.textContent = "-";
+        badgeEl.textContent = "검토 마감 미입력";
+        badgeEl.className = "px-2.5 py-0.5 rounded-full text-sm font-bold bg-slate-100 text-slate-600";
+        return;
+      }
       const today = new Date();
       today.setHours(0, 0, 0, 0);
+      const d = new Date(receiptInput + "T00:00:00");
+      d.setDate(d.getDate() + 14);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      dateEl.textContent = `${yyyy}-${mm}-${dd}`;
 
-      const calcTarget = (baseStr, addDays, dateElId, badgeElId) => {
-        const dateEl = document.getElementById(dateElId);
-        const badgeEl = document.getElementById(badgeElId);
-        if (!baseStr) {
-          dateEl.textContent = "-";
-          badgeEl.textContent = "미입력";
-          badgeEl.className = "px-2 py-0.5 rounded-full text-sm font-bold bg-slate-100 text-slate-600";
-          return;
-        }
-        const d = new Date(baseStr + "T00:00:00");
-        d.setDate(d.getDate() + addDays);
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, "0");
-        const dd = String(d.getDate()).padStart(2, "0");
-        dateEl.textContent = `${yyyy}-${mm}-${dd}`;
-
-        const diffDays = Math.round((d - today) / (1000 * 60 * 60 * 24));
-        if (diffDays > 0) {
-          badgeEl.textContent = `D-${diffDays}`;
-          badgeEl.className = diffDays <= 3
-            ? "px-2 py-0.5 rounded-full text-sm font-bold bg-rose-100 text-rose-700"
-            : "px-2 py-0.5 rounded-full text-sm font-bold bg-blue-100 text-blue-700";
-        } else if (diffDays === 0) {
-          badgeEl.textContent = "D-Day (오늘 마감)";
-          badgeEl.className = "px-2 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white";
-        } else {
-          badgeEl.textContent = `D+${Math.abs(diffDays)} 초과`;
-          badgeEl.className = "px-2 py-0.5 rounded-full text-sm font-bold bg-rose-700 text-white";
-        }
-      };
-
-      calcTarget(receiptInput, 14, "dday-review-date", "dday-review-badge");
-      calcTarget(suppInput, 3, "dday-supp-date", "dday-supp-badge");
+      const diffDays = Math.round((d - today) / (1000 * 60 * 60 * 24));
+      if (diffDays > 0) {
+        badgeEl.textContent = `검토 마감 D-${diffDays}`;
+        badgeEl.className = diffDays <= 3
+          ? "px-2.5 py-0.5 rounded-full text-sm font-bold bg-rose-100 text-rose-700"
+          : "px-2.5 py-0.5 rounded-full text-sm font-bold bg-blue-100 text-blue-800";
+      } else if (diffDays === 0) {
+        badgeEl.textContent = "검토 마감 D-Day";
+        badgeEl.className = "px-2.5 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white";
+      } else {
+        badgeEl.textContent = `검토 마감 D+${Math.abs(diffDays)} 초과`;
+        badgeEl.className = "px-2.5 py-0.5 rounded-full text-sm font-bold bg-rose-700 text-white";
+      }
     }
 
     // --- Contractor Document Auto-Review (pdf.js + TXT) ---
@@ -1545,7 +1543,7 @@
       resultBox.classList.remove("hidden");
 
       const badge = document.getElementById("doc-review-status-badge");
-      badge.textContent = isPass ? "적합 (필수 항목 확인됨)" : `보완 필요 (누락 의심 ${missingSafety.length + missingForms.length}건)`;
+      badge.textContent = isPass ? "통과 (적합)" : `보완 필요 (누락 의심 ${missingSafety.length + missingForms.length}건)`;
       badge.className = isPass
         ? "px-2.5 py-1 rounded-full text-sm font-bold bg-emerald-100 text-emerald-800"
         : "px-2.5 py-1 rounded-full text-sm font-bold bg-rose-100 text-rose-700";
@@ -1590,6 +1588,8 @@
     }
 
     function renderAll(shouldRecenterMap = false) {
+      const kpiSection = document.getElementById("kpi-cards-section");
+      if (kpiSection) kpiSection.classList.toggle("hidden", activeTab === "checklist");
       renderTodayTodoBanner();
       renderWeatherBanner();
       renderSchoolSelect();
@@ -1710,7 +1710,14 @@
     });
 
     document.getElementById("dday-receipt-date").addEventListener("change", updateDDayCalculator);
-    document.getElementById("dday-supplement-date").addEventListener("change", updateDDayCalculator);
+    document.getElementById("btn-toggle-receipt-edit").addEventListener("click", () => {
+      document.getElementById("receipt-edit-row").classList.toggle("hidden");
+    });
+    document.getElementById("btn-close-receipt-edit").addEventListener("click", () => {
+      document.getElementById("receipt-edit-row").classList.add("hidden");
+    });
+    document.getElementById("btn-review-mode-auto").addEventListener("click", () => setReviewMode("auto"));
+    document.getElementById("btn-review-mode-manual").addEventListener("click", () => setReviewMode("manual"));
 
     document.getElementById("doc-review-file").addEventListener("change", async (e) => {
       const file = e.target.files[0];
@@ -1855,17 +1862,6 @@
       showToast(`'${fileName}' 파일이 기본 다운로드 폴더에 저장되었습니다.`, "success");
     }
 
-    document.getElementById("btn-batch-save-pdf").addEventListener("click", () => {
-      const school = getCurrentSchool();
-      const targets = (school.sites || []).filter(st => evaluateSite(st).isTarget);
-      if (targets.length === 0) {
-        showToast("현재 학교에 저장할 평가 대상 공사 PDF가 없습니다.");
-        return;
-      }
-      targets.forEach(st => generateAndSavePDF(st));
-    });
-
-    document.getElementById("btn-generate-pdf").addEventListener("click", () => generateAndSavePDF(null));
     document.getElementById("btn-generate-pdf-top").addEventListener("click", () => generateAndSavePDF(null));
     document.getElementById("btn-manual-pdf").addEventListener("click", () => generateAndSavePDF(lastManualSite));
 
