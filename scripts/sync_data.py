@@ -9,7 +9,9 @@ import argparse
 import json
 import os
 import smtplib
+import time
 import urllib.parse
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.mime.text import MIMEText
 from pathlib import Path
@@ -261,41 +263,155 @@ def vworld_wfs_cadastral_polygon(
     return None
 
 
+_GEOCODE_CACHE: dict[str, tuple[float, float] | None] = {}
+
+
+def nominatim_geocode(address: str) -> tuple[float, float] | None:
+    """브이월드 키가 없을 때 OpenStreetMap Nominatim으로 주소를 (lon, lat) 좌표로 변환합니다."""
+    addr = (address or "").strip()
+    if not addr:
+        return None
+    if addr in _GEOCODE_CACHE:
+        return _GEOCODE_CACHE[addr]
+    url = "https://nominatim.openstreetmap.org/search"
+    params = {
+        "format": "json",
+        "countrycodes": "kr",
+        "q": addr,
+        "limit": "1",
+        "accept-language": "ko",
+    }
+    try:
+        time.sleep(0.35)
+        resp = requests.get(url, params=params, headers={"User-Agent": "school-alert-sync/1.0"}, timeout=15)
+        resp.raise_for_status()
+        rows = resp.json()
+        if isinstance(rows, list) and rows:
+            res = (float(rows[0]["lon"]), float(rows[0]["lat"]))
+            _GEOCODE_CACHE[addr] = res
+            return res
+    except Exception as exc:
+        print(f"[WARN] Nominatim 지오코딩 실패 ({addr}): {exc}")
+    _GEOCODE_CACHE[addr] = None
+    return None
+
+
+def geocode_address(address: str, vworld_key: str, addr_type: str = "PARCEL") -> tuple[float, float] | None:
+    """브이월드 키가 있으면 브이월드로, 없으면 Nominatim으로 주소를 (lon, lat) 변환합니다."""
+    addr = (address or "").strip()
+    if not addr:
+        return None
+    if addr in _GEOCODE_CACHE:
+        return _GEOCODE_CACHE[addr]
+    if vworld_key:
+        res = vworld_geocode(addr, vworld_key, addr_type=addr_type)
+        if res:
+            _GEOCODE_CACHE[addr] = res
+            return res
+    return nominatim_geocode(addr)
+
+
 # ---------------------------------------------------------------------------
 # 3. 국토교통부 건축HUB 인허가/착공 API
 # ---------------------------------------------------------------------------
-def fetch_archhub_permits(
-    sigungu_cd: str,
-    bjdong_cd: str,
-    service_key: str,
-    num_rows: int = 50,
-) -> list[dict[str, Any]]:
-    """국토교통부 건축HUB_건축인허가정보 서비스(getApBasisOulnInfo)에서 인허가/착공 목록을 조회합니다."""
-    if not (service_key and sigungu_cd and bjdong_cd):
-        return []
-    url = "https://apis.data.go.kr/1613000/ArchPmsHubService/getApBasisOulnInfo"
-    params = {
-        "serviceKey": _decode_service_key(service_key),
-        "sigunguCd": sigungu_cd,
-        "bjdongCd": bjdong_cd,
-        "numOfRows": str(num_rows),
-        "pageNo": "1",
-        "_type": "json",
-    }
-    try:
-        resp = requests.get(url, params=params, timeout=20)
-        resp.raise_for_status()
-        body = resp.json().get("response", {}).get("body", {})
+def _parse_archhub_response(resp: requests.Response) -> tuple[int, list[dict[str, Any]], str]:
+    """건축HUB 응답(JSON 또는 XML)을 파싱해 (totalCount, items, error_msg)를 반환합니다."""
+    text = resp.text.strip()
+    if text.startswith("{"):
+        payload = resp.json()
+        response_obj = payload.get("response", {})
+        header = response_obj.get("header", {})
+        result_code = str(header.get("resultCode", ""))
+        result_msg = str(header.get("resultMsg", ""))
+        if result_code and result_code != "00":
+            return 0, [], f"resultCode={result_code}, resultMsg={result_msg}"
+        body = response_obj.get("body", {})
+        total_count = _to_int(body.get("totalCount"), 0)
         items = body.get("items", {})
         if isinstance(items, dict):
             item_list = items.get("item", [])
             if isinstance(item_list, dict):
-                return [item_list]
+                return total_count, [item_list], ""
             if isinstance(item_list, list):
-                return item_list
+                return total_count, item_list, ""
+        return total_count, [], ""
+
+    # XML 응답(또는 인증키 오류 XML) 처리
+    try:
+        root = ET.fromstring(text)
+        err_msg = root.findtext(".//returnAuthMsg") or root.findtext(".//errMsg") or ""
+        result_code = root.findtext(".//resultCode") or ""
+        result_msg = root.findtext(".//resultMsg") or ""
+        if err_msg:
+            return 0, [], f"XML 오류: {err_msg} ({root.findtext('.//returnReasonCode') or ''})"
+        if result_code and result_code != "00":
+            return 0, [], f"resultCode={result_code}, resultMsg={result_msg}"
+        total_count = _to_int(root.findtext(".//totalCount"), 0)
+        item_list = []
+        for item_el in root.findall(".//item"):
+            item_list.append({child.tag: (child.text or "").strip() for child in item_el})
+        return total_count, item_list, ""
     except Exception as exc:
-        print(f"[WARN] 건축HUB API 조회 실패 ({sigungu_cd}-{bjdong_cd}): {exc}")
-    return []
+        return 0, [], f"응답 파싱 실패: {exc}"
+
+
+def _is_within_last_year(item: dict[str, Any], cutoff_yyyymmdd: str) -> bool:
+    """허가일(pmsDay) 또는 착공일(stcnsDay)이 최근 1년 이내인지 판별합니다."""
+    dates = []
+    for field in ("stcnsDay", "pmsDay"):
+        val = str(item.get(field) or "").strip()
+        if len(val) == 8 and val.isdigit():
+            dates.append(val)
+    if not dates:
+        return False
+    return max(dates) >= cutoff_yyyymmdd
+
+
+def fetch_archhub_permits(
+    sigungu_cd: str,
+    bjdong_cd: str,
+    service_key: str,
+    num_rows: int = 100,
+    max_pages: int = 3,
+    recent_days: int = 365,
+) -> list[dict[str, Any]]:
+    """국토교통부 건축HUB_건축인허가정보 서비스(getApBasisOulnInfo)에서 최근 1년 내 허가·착공 목록을 조회합니다."""
+    if not (service_key and sigungu_cd and bjdong_cd):
+        return []
+    url = "https://apis.data.go.kr/1613000/ArchPmsHubService/getApBasisOulnInfo"
+    cutoff = (datetime.now(KST) - timedelta(days=recent_days)).strftime("%Y%m%d")
+
+    all_items: list[dict[str, Any]] = []
+    total_count = 0
+    for page in range(1, max_pages + 1):
+        params = {
+            "serviceKey": _decode_service_key(service_key),
+            "sigunguCd": sigungu_cd,
+            "bjdongCd": bjdong_cd,
+            "numOfRows": str(num_rows),
+            "pageNo": str(page),
+            "_type": "json",
+        }
+        try:
+            resp = requests.get(url, params=params, timeout=20)
+            resp.raise_for_status()
+            total_count, page_items, err = _parse_archhub_response(resp)
+            if err:
+                print(f"[WARN] 건축HUB API 오류 ({sigungu_cd}-{bjdong_cd}, page={page}): {err}")
+                break
+            all_items.extend(page_items)
+            if len(all_items) >= total_count or len(page_items) < num_rows:
+                break
+        except Exception as exc:
+            print(f"[WARN] 건축HUB API 조회 실패 ({sigungu_cd}-{bjdong_cd}, page={page}): {exc}")
+            break
+
+    recent_items = [it for it in all_items if _is_within_last_year(it, cutoff)]
+    print(
+        f"[API] 건축HUB ({sigungu_cd}-{bjdong_cd}) 응답: "
+        f"totalCount={total_count}건, 수신={len(all_items)}건, 최근 1년({cutoff} 이후) 허가·착공={len(recent_items)}건"
+    )
+    return recent_items
 
 
 def _to_float(val: Any, default: float = 0.0) -> float:
@@ -339,12 +455,12 @@ def build_sites_from_archhub(
         if not plat_plc:
             continue
 
-        coords = vworld_geocode(plat_plc, vworld_key, addr_type="PARCEL")
+        coords = geocode_address(plat_plc, vworld_key, addr_type="PARCEL")
         if not coords:
             continue
         site_lon, site_lat = coords
 
-        site_geojson = vworld_wfs_cadastral_polygon(site_lon, site_lat, vworld_key, domain=vworld_domain)
+        site_geojson = vworld_wfs_cadastral_polygon(site_lon, site_lat, vworld_key, domain=vworld_domain) if vworld_key else None
         if not site_geojson:
             site_geojson = make_fallback_parcel_geojson(site_lon, site_lat, half_size_m=18.0)
 
@@ -748,7 +864,10 @@ def main() -> None:
                     target_alerts.append(f"- [{school_entry['name']}] {site['name']} ({site['distanceM']}m)")
                 site.pop("_judgment", None)
             updated_schools.append(school_entry)
-    elif data_go_kr_key and vworld_key and school_configs:
+    elif data_go_kr_key and school_configs:
+        print(f"[INFO] DATA_GO_KR_KEY 확인됨 — 실제 건축HUB API 조회 모드 (테스트 샘플 제거, 대상 학교 {len(school_configs)}곳)")
+        if not vworld_key:
+            print("[INFO] VWORLD_API_KEY 미설정 — 주소 지오코딩은 Nominatim 폴백으로 진행합니다.")
         for cfg in school_configs:
             meta = fetch_schoolinfo_metadata(cfg, schoolinfo_key)
             school_name = meta.get("name") or cfg["name"]
@@ -757,21 +876,32 @@ def main() -> None:
             lat = float(meta.get("lat") or cfg.get("lat") or 0.0)
 
             if not (lon and lat):
-                geocoded = vworld_geocode(cfg.get("parcelAddress") or school_addr, vworld_key)
+                geocoded = geocode_address(cfg.get("parcelAddress") or school_addr, vworld_key)
                 if geocoded:
                     lon, lat = geocoded
 
-            school_geojson = vworld_wfs_cadastral_polygon(
-                lon, lat, vworld_key, pnu=cfg.get("pnu"), domain=vworld_domain
+            school_geojson = (
+                vworld_wfs_cadastral_polygon(lon, lat, vworld_key, pnu=cfg.get("pnu"), domain=vworld_domain)
+                if vworld_key
+                else None
             )
             if not school_geojson:
                 school_geojson = make_fallback_parcel_geojson(lon, lat, half_size_m=45.0)
 
-            permits = fetch_archhub_permits(
-                sigungu_cd=cfg["sigunguCd"],
-                bjdong_cd=cfg["bjdongCd"],
-                service_key=data_go_kr_key,
-            )
+            bjdong_list = cfg.get("bjdongCds") or ([cfg["bjdongCd"]] if cfg.get("bjdongCd") else [])
+            permits: list[dict[str, Any]] = []
+            seen_keys: set[str] = set()
+            for bj in bjdong_list:
+                for p in fetch_archhub_permits(
+                    sigungu_cd=cfg["sigunguCd"],
+                    bjdong_cd=bj,
+                    service_key=data_go_kr_key,
+                ):
+                    dedup_key = str(p.get("mgmPmsrgstPk") or f"{p.get('platPlc')}|{p.get('bldNm')}|{p.get('pmsDay')}")
+                    if dedup_key not in seen_keys:
+                        seen_keys.add(dedup_key)
+                        permits.append(p)
+
             sites = build_sites_from_archhub(
                 permits=permits,
                 school_geojson=school_geojson,
@@ -780,6 +910,11 @@ def main() -> None:
                 max_distance_m=args.max_distance,
                 now_short=now_short,
             )
+
+            if sites:
+                print(f"[MATCH] {school_name}: 반경 {args.max_distance}m 이내 실제 인허가 공사 {len(sites)}건 감지")
+            else:
+                print(f"[MATCH] {school_name}: 반경 {args.max_distance}m 이내 실제 인허가 공사 0건 (감지된 주변 공사가 없습니다)")
 
             for site in sites:
                 judgment = site.pop("_judgment", {})
@@ -802,7 +937,7 @@ def main() -> None:
                 }
             )
     else:
-        print("[INFO] DATA_GO_KR_KEY 또는 VWORLD_API_KEY가 없어 기존 data.json의 학교/공사 목록을 유지합니다.")
+        print("[INFO] DATA_GO_KR_KEY가 없어 기존 data.json의 학교/공사 목록을 유지합니다.")
 
     if updated_schools:
         data["schools"] = updated_schools
