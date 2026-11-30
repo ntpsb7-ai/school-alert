@@ -597,8 +597,8 @@
           <input id="new-school-name" type="text" required placeholder="예: 청연중학교" class="w-full text-lg border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <div>
-          <label for="new-school-address" class="block text-base font-semibold text-slate-700 mb-1">학교 주소 (자동 조회 · 수정 가능)</label>
-          <input id="new-school-address" type="text" placeholder="지도 위치에서 주소를 불러오는 중..." class="w-full text-lg border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <label for="new-school-address" class="block text-base font-semibold text-slate-700 mb-1">학교 주소 (도로명 주소 입력 · 지도 클릭 시 자동 입력)</label>
+          <input id="new-school-address" type="text" placeholder="예: 경기도 화성시 비봉면 새비봉남로 14" class="w-full text-lg border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <p class="text-base text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
           ※ 추가한 학교는 현재 브라우저에 임시 저장됩니다. (매일 새벽 자동 확인 대상에 영구 등록하려면 <code>schools_config.json</code>에 추가하세요.)
@@ -897,8 +897,9 @@
     }
 
     async function geocodeKoreanAddress(query) {
+      if (!query || !query.trim()) return null;
       try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1&accept-language=ko`;
+        const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=kr&q=${encodeURIComponent(query.trim())}&limit=1&accept-language=ko`;
         const resp = await fetch(url, { headers: { "Accept": "application/json" } });
         if (!resp.ok) return null;
         const rows = await resp.json();
@@ -2017,19 +2018,25 @@
       let lat = parseFloat(document.getElementById("new-school-lat").value);
       let lng = parseFloat(document.getElementById("new-school-lng").value);
       if (Number.isNaN(lat) || Number.isNaN(lng)) {
-        const geo = await geocodeKoreanAddress(address || name);
+        const coordsLabel = document.getElementById("new-school-coords-label");
+        coordsLabel.textContent = "학교 위치를 검색하는 중...";
+        let geo = await geocodeKoreanAddress(name);
+        if (!geo && address) {
+          geo = await geocodeKoreanAddress(address);
+        }
+        if (!geo && address) {
+          geo = await geocodeKoreanAddress(`${address} ${name}`);
+        }
         if (geo) {
           lat = geo.lat;
           lng = geo.lng;
           if (!address && geo.displayName) address = geo.displayName;
-        } else if (leafletMap) {
-          const c = leafletMap.getCenter();
-          lat = Number(c.lat.toFixed(6));
-          lng = Number(c.lng.toFixed(6));
         } else {
-          const [fallbackLat, fallbackLng] = getSchoolLatLng(getCurrentSchool());
-          lat = fallbackLat;
-          lng = fallbackLng;
+          const errMsg = "위치를 찾지 못했습니다. 도로명 주소를 입력하거나 지도에서 직접 클릭해 추가해 주세요.";
+          coordsLabel.textContent = errMsg;
+          showToast(errMsg, "warning");
+          document.getElementById("new-school-address").focus();
+          return;
         }
       }
       if (!address) address = `위도 ${lat}, 경도 ${lng}`;
