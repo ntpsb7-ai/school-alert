@@ -355,8 +355,14 @@ def _parse_archhub_response(resp: requests.Response) -> tuple[int, list[dict[str
         return 0, [], f"응답 파싱 실패: {exc}"
 
 
-def _is_within_last_year(item: dict[str, Any], cutoff_yyyymmdd: str) -> bool:
-    """허가일(pmsDay) 또는 착공일(stcnsDay)이 최근 1년 이내인지 판별합니다."""
+_ARCHHUB_CACHE: dict[tuple[str, str], list[dict[str, Any]]] = {}
+
+
+def _is_active_construction(item: dict[str, Any], cutoff_yyyymmdd: str) -> bool:
+    """최근 3년 이내 허가(pmsDay)·착공(stcnsDay)된 건 중 사용승인일(useAprDay)이 비어 있는 진행 중 공사인지 판별합니다."""
+    use_apr_day = str(item.get("useAprDay") or "").strip()
+    if use_apr_day:
+        return False
     dates = []
     for field in ("stcnsDay", "pmsDay"):
         val = str(item.get(field) or "").strip()
@@ -371,18 +377,23 @@ def fetch_archhub_permits(
     sigungu_cd: str,
     bjdong_cd: str,
     service_key: str,
-    num_rows: int = 100,
-    max_pages: int = 3,
-    recent_days: int = 365,
+    num_rows: int = 300,
+    max_pages: int = 100,
+    recent_days: int = 365 * 3,
 ) -> list[dict[str, Any]]:
-    """국토교통부 건축HUB_건축인허가정보 서비스(getApBasisOulnInfo)에서 최근 1년 내 허가·착공 목록을 조회합니다."""
+    """국토교통부 건축HUB(getApBasisOulnInfo)의 전체 페이지를 순회해 최근 3년 내 미준공(useAprDay 미입력) 진행 중 공사를 조회합니다."""
     if not (service_key and sigungu_cd and bjdong_cd):
         return []
+    cache_key = (sigungu_cd, bjdong_cd)
+    if cache_key in _ARCHHUB_CACHE:
+        return _ARCHHUB_CACHE[cache_key]
+
     url = "https://apis.data.go.kr/1613000/ArchPmsHubService/getApBasisOulnInfo"
     cutoff = (datetime.now(KST) - timedelta(days=recent_days)).strftime("%Y%m%d")
 
     all_items: list[dict[str, Any]] = []
     total_count = 0
+    pages_fetched = 0
     for page in range(1, max_pages + 1):
         params = {
             "serviceKey": _decode_service_key(service_key),
@@ -393,25 +404,30 @@ def fetch_archhub_permits(
             "_type": "json",
         }
         try:
-            resp = requests.get(url, params=params, timeout=20)
+            resp = requests.get(url, params=params, timeout=25)
             resp.raise_for_status()
             total_count, page_items, err = _parse_archhub_response(resp)
             if err:
                 print(f"[WARN] 건축HUB API 오류 ({sigungu_cd}-{bjdong_cd}, page={page}): {err}")
                 break
+            pages_fetched = page
+            if not page_items:
+                break
             all_items.extend(page_items)
-            if len(all_items) >= total_count or len(page_items) < num_rows:
+            if len(all_items) >= total_count:
                 break
         except Exception as exc:
             print(f"[WARN] 건축HUB API 조회 실패 ({sigungu_cd}-{bjdong_cd}, page={page}): {exc}")
             break
 
-    recent_items = [it for it in all_items if _is_within_last_year(it, cutoff)]
+    active_items = [it for it in all_items if _is_active_construction(it, cutoff)]
     print(
         f"[API] 건축HUB ({sigungu_cd}-{bjdong_cd}) 응답: "
-        f"totalCount={total_count}건, 수신={len(all_items)}건, 최근 1년({cutoff} 이후) 허가·착공={len(recent_items)}건"
+        f"totalCount={total_count}건, 전체 수신={len(all_items)}건 ({pages_fetched}페이지), "
+        f"최근 3년({cutoff} 이후) 미준공 진행중={len(active_items)}건"
     )
-    return recent_items
+    _ARCHHUB_CACHE[cache_key] = active_items
+    return active_items
 
 
 def _to_float(val: Any, default: float = 0.0) -> float:
