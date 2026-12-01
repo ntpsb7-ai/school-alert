@@ -579,42 +579,78 @@ def _extract_excavation_depth_m(item: dict[str, Any], text_blob: str) -> float:
     return 0.0
 
 
+def _parse_cals_response(resp: requests.Response) -> tuple[int, list[dict[str, Any]], str]:
+    """건설CALS(calspia.go.kr) 응답(JSON 또는 XML)을 유연하게 파싱해 (totalCount, items, error_msg)를 반환합니다."""
+    text = resp.text.strip()
+    if not text:
+        return 0, [], "빈 응답"
+    if text.startswith("{") or text.startswith("["):
+        payload = resp.json()
+        if isinstance(payload, list):
+            return len(payload), payload, ""
+        if "response" in payload:
+            return _parse_archhub_response(resp)
+        # calspia.go.kr 직접 반환 구조 (items / list / data / resultList)
+        err_msg = str(payload.get("errMsg") or payload.get("errorMsg") or payload.get("message") or "").strip()
+        result_code = str(payload.get("resultCode") or payload.get("code") or "").strip()
+        if result_code and result_code not in ("00", "200", "0", "OK", "SUCCESS"):
+            return 0, [], f"resultCode={result_code}, msg={err_msg}"
+        items_raw = (
+            payload.get("items")
+            or payload.get("list")
+            or payload.get("resultList")
+            or payload.get("data")
+            or []
+        )
+        if isinstance(items_raw, dict):
+            items_raw = items_raw.get("item") or items_raw.get("list") or []
+        if isinstance(items_raw, dict):
+            items_raw = [items_raw]
+        total_count = _to_int(
+            payload.get("totalCount") or payload.get("totCnt") or payload.get("totalCnt"),
+            len(items_raw) if isinstance(items_raw, list) else 0,
+        )
+        return total_count, (items_raw if isinstance(items_raw, list) else []), ""
+    return _parse_archhub_response(resp)
+
+
 def fetch_road_occupancy_permits(
-    service_key: str,
+    cals_api_key: str,
     region_keywords: list[str] | None = None,
     num_rows: int = 100,
     max_pages: int = 10,
 ) -> list[dict[str, Any]]:
-    """국토교통부 도로점용허가내용 목록 Open API에서 지역(예: 화성시) 일치·유효 허가 건을 조회합니다."""
-    if not service_key:
+    """건설CALS 도로점용허가내용 목록 API(selectIoPmPermitList.do)에서 지역 일치·유효 허가 건을 조회합니다."""
+    if not cals_api_key:
         return []
     cache_key = ",".join(sorted(region_keywords or []))
     if cache_key in _ROAD_OCCUPANCY_CACHE:
         return _ROAD_OCCUPANCY_CACHE[cache_key]
 
-    url = os.getenv(
-        "ROAD_OCCUPANCY_API_URL",
-        "https://apis.data.go.kr/1613000/RoadOcPrmisnService/getRoadOcPrmisnList",
-    )
-    today_yyyymmdd = datetime.now(KST).strftime("%Y%m%d")
+    url = "https://www.calspia.go.kr/io/openapi/pm/selectIoPmPermitList.do"
+    now_dt = datetime.now(KST)
+    search_bg_dt = (now_dt - timedelta(days=30)).strftime("%Y%m%d")
+    search_ed_dt = (now_dt + timedelta(days=365)).strftime("%Y%m%d")
+    today_yyyymmdd = now_dt.strftime("%Y%m%d")
 
     all_items: list[dict[str, Any]] = []
     total_count = 0
     pages_fetched = 0
     for page in range(1, max_pages + 1):
         params = {
-            "serviceKey": _decode_service_key(service_key),
-            "numOfRows": str(num_rows),
-            "pageNo": str(page),
-            "_type": "json",
+            "serviceKey": _decode_service_key(cals_api_key),
+            "searchEdBgDt": search_bg_dt,
+            "searchEdEdDt": search_ed_dt,
             "type": "json",
+            "pageNo": str(page),
+            "numOfRows": str(num_rows),
         }
         try:
-            resp = requests.get(url, params=params, timeout=20)
+            resp = requests.get(url, params=params, timeout=25)
             resp.raise_for_status()
-            total_count, page_items, err = _parse_archhub_response(resp)
+            total_count, page_items, err = _parse_cals_response(resp)
             if err:
-                print(f"[WARN] 도로점용허가 API 오류 (page={page}): {err}")
+                print(f"[WARN] 건설CALS 도로점용허가 API 오류 (page={page}): {err}")
                 break
             pages_fetched = page
             if not page_items:
@@ -623,12 +659,12 @@ def fetch_road_occupancy_permits(
             if len(all_items) >= total_count or len(page_items) < num_rows:
                 break
         except Exception as exc:
-            print(f"[WARN] 도로점용허가 API 조회 실패 (page={page}): {exc}")
+            print(f"[WARN] 건설CALS 도로점용허가 API 조회 실패 (page={page}): {exc}")
             break
 
     matched: list[dict[str, Any]] = []
     for it in all_items:
-        end_day = _clean_date8(it.get("endDe") or it.get("endDay") or it.get("endYmd") or it.get("ocpyEndDe"))
+        end_day = _clean_date8(it.get("endDe") or it.get("endDay") or it.get("endYmd") or it.get("edDt") or it.get("ocpyEndDe"))
         if end_day and end_day < today_yyyymmdd:
             continue
         blob = " ".join(str(v) for v in it.values() if v)
@@ -637,12 +673,14 @@ def fetch_road_occupancy_permits(
         matched.append(it)
 
     print(
-        f"[API] 도로점용허가 응답: totalCount={total_count}건, 수신={len(all_items)}건 ({pages_fetched}페이지), "
+        f"[API] 건설CALS 도로점용허가({search_bg_dt}~{search_ed_dt}) 응답: "
+        f"totalCount={total_count}건, 수신={len(all_items)}건 ({pages_fetched}페이지), "
         f"지역({','.join(region_keywords or ['전체'])}) 유효 건수={len(matched)}건"
     )
     if all_items:
         for s_idx, sample in enumerate(all_items[:2], start=1):
-            print(f"  [ROAD SAMPLE {s_idx}] keys={list(sample.keys())[:10]}")
+            sample_preview = {k: sample.get(k) for k in list(sample.keys())[:8]}
+            print(f"  [CALS SAMPLE {s_idx}] {sample_preview}")
 
     _ROAD_OCCUPANCY_CACHE[cache_key] = matched
     return matched
@@ -1042,6 +1080,7 @@ def main() -> None:
             src["summary"] = koies_info["summary"]
 
     data_go_kr_key = os.getenv("DATA_GO_KR_KEY", "")
+    cals_api_key = os.getenv("CALS_API_KEY", "")
     vworld_key = os.getenv("VWORLD_API_KEY", "")
     vworld_domain = os.getenv("VWORLD_DOMAIN", "http://localhost")
     schoolinfo_key = os.getenv("SCHOOLINFO_API_KEY", "")
@@ -1081,8 +1120,13 @@ def main() -> None:
                     target_alerts.append(f"- [{school_entry['name']}] {site['name']} ({site['distanceM']}m)")
                 site.pop("_judgment", None)
             updated_schools.append(school_entry)
-    elif data_go_kr_key and school_configs:
-        print(f"[INFO] DATA_GO_KR_KEY 확인됨 — 실제 건축HUB API 조회 모드 (테스트 샘플 제거, 대상 학교 {len(school_configs)}곳)")
+    elif (data_go_kr_key or cals_api_key) and school_configs:
+        print(
+            f"[INFO] 실데이터 조회 모드 (DATA_GO_KR_KEY={'ON' if data_go_kr_key else 'OFF'}, "
+            f"CALS_API_KEY={'ON' if cals_api_key else 'OFF'}, 대상 학교 {len(school_configs)}곳)"
+        )
+        if not cals_api_key:
+            print("[INFO] CALS_API_KEY 미설정 — 건설CALS 도로점용허가 조회 건너뜀")
         if not vworld_key:
             print("[INFO] VWORLD_API_KEY 미설정 — 주소 지오코딩은 Nominatim 폴백으로 진행합니다.")
         for cfg in school_configs:
@@ -1108,21 +1152,22 @@ def main() -> None:
             sigungu_list = cfg.get("sigunguCds") or ([cfg["sigunguCd"]] if cfg.get("sigunguCd") else [])
             bjdong_list = cfg.get("bjdongCds") or ([cfg["bjdongCd"]] if cfg.get("bjdongCd") else [])
             permits: list[dict[str, Any]] = []
-            seen_keys: set[str] = set()
-            for sg in sigungu_list:
-                for bj in bjdong_list:
-                    for p in fetch_archhub_permits(
-                        sigungu_cd=sg,
-                        bjdong_cd=bj,
-                        service_key=data_go_kr_key,
-                    ):
-                        dedup_key = str(
-                            p.get("mgmPmsrgstPk")
-                            or f"{p.get('platPlc')}|{p.get('bldNm')}|{p.get('archPmsDay') or p.get('pmsDay')}"
-                        )
-                        if dedup_key not in seen_keys:
-                            seen_keys.add(dedup_key)
-                            permits.append(p)
+            if data_go_kr_key:
+                seen_keys: set[str] = set()
+                for sg in sigungu_list:
+                    for bj in bjdong_list:
+                        for p in fetch_archhub_permits(
+                            sigungu_cd=sg,
+                            bjdong_cd=bj,
+                            service_key=data_go_kr_key,
+                        ):
+                            dedup_key = str(
+                                p.get("mgmPmsrgstPk")
+                                or f"{p.get('platPlc')}|{p.get('bldNm')}|{p.get('archPmsDay') or p.get('pmsDay')}"
+                            )
+                            if dedup_key not in seen_keys:
+                                seen_keys.add(dedup_key)
+                                permits.append(p)
 
             arch_sites = build_sites_from_archhub(
                 permits=permits,
@@ -1133,21 +1178,24 @@ def main() -> None:
                 now_short=now_short,
             )
 
-            # 도로점용허가내용 목록 API 조회 및 150m 이내 '도로굴착' 병합
-            region_tokens = [tok for tok in (school_addr.split()[:2]) if tok] or ["화성"]
-            road_keywords = list(dict.fromkeys([t.replace("경기도", "경기").replace("화성시", "화성") for t in region_tokens] + ["화성"]))
-            road_permits = fetch_road_occupancy_permits(
-                service_key=data_go_kr_key,
-                region_keywords=road_keywords,
-            )
-            road_sites = build_sites_from_road_occupancy(
-                permits=road_permits,
-                school_geojson=school_geojson,
-                vworld_key=vworld_key,
-                vworld_domain=vworld_domain,
-                max_distance_m=args.max_distance,
-                now_short=now_short,
-            )
+            # 건설CALS 도로점용허가내용 목록 API 조회 및 150m 이내 '도로굴착' 병합 (CALS_API_KEY 없을 시 건너뜀)
+            if cals_api_key:
+                region_tokens = [tok for tok in (school_addr.split()[:2]) if tok] or ["화성"]
+                road_keywords = list(dict.fromkeys([t.replace("경기도", "경기").replace("화성시", "화성") for t in region_tokens] + ["화성"]))
+                road_permits = fetch_road_occupancy_permits(
+                    cals_api_key=cals_api_key,
+                    region_keywords=road_keywords,
+                )
+                road_sites = build_sites_from_road_occupancy(
+                    permits=road_permits,
+                    school_geojson=school_geojson,
+                    vworld_key=vworld_key,
+                    vworld_domain=vworld_domain,
+                    max_distance_m=args.max_distance,
+                    now_short=now_short,
+                )
+            else:
+                road_sites = []
 
             sites = sorted(arch_sites + road_sites, key=lambda s: s["distanceM"])
 
