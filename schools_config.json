@@ -69,6 +69,42 @@
       "lon": 127.1105,
       "weatherRegion": "경기",
       "kmaStnId": "109"
+    },
+    {
+      "id": "school-5",
+      "name": "서울보광초등학교",
+      "schulKndCode": "02",
+      "sidoCode": "11",
+      "sggCode": "11170",
+      "sigunguCd": "11170",
+      "sigunguCds": ["11170"],
+      "bjdongCd": "13000",
+      "bjdongCds": ["13000", "13100", "13600"],
+      "address": "서울특별시 용산구 우사단로 20",
+      "parcelAddress": "서울특별시 용산구 이태원동 130-1",
+      "pnu": "",
+      "lat": 37.532372,
+      "lon": 126.996466,
+      "weatherRegion": "서울",
+      "kmaStnId": "109"
+    },
+    {
+      "id": "school-6",
+      "name": "서울서이초등학교",
+      "schulKndCode": "02",
+      "sidoCode": "11",
+      "sggCode": "11650",
+      "sigunguCd": "11650",
+      "sigunguCds": ["11650"],
+      "bjdongCd": "10800",
+      "bjdongCds": ["10800"],
+      "address": "서울특별시 서초구 서운로 135",
+      "parcelAddress": "서울특별시 서초구 서초동 1334-1",
+      "pnu": "",
+      "lat": 37.491164,
+      "lon": 127.025987,
+      "weatherRegion": "서울",
+      "kmaStnId": "109"
     }
   ]
 }
