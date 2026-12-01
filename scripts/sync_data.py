@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import smtplib
 import time
 import urllib.parse
@@ -546,6 +547,193 @@ def build_sites_from_archhub(
 
 
 # ---------------------------------------------------------------------------
+# 3-B. 국토교통부 도로점용허가내용 목록 Open API (DATA_GO_KR_KEY 재사용)
+# ---------------------------------------------------------------------------
+_ROAD_OCCUPANCY_CACHE: dict[str, list[dict[str, Any]]] = {}
+
+
+def judge_road_excavation(distance_m: float, excavation_m: float = 0.0) -> dict:
+    """도로굴착 공사의 안전성평가 대상 여부를 판별합니다.
+    - 굴착 깊이가 확인된 경우: 4m 이내 또는 (4m 초과~50m 이하 & 1.5*깊이 + 4.0m 미만) -> 평가 대상
+    - 굴착 깊이가 비어 있는 경우: 4m 이내만 평가 대상, 4m 초과는 '참고(굴착 깊이 확인 필요)'
+    """
+    if excavation_m > 0:
+        return judge_safety_assessment(distance_m, height_m=0.0, excavation_m=excavation_m)
+    if distance_m <= 4.0:
+        return {"is_target": True, "level": "target", "reason": "학교 담장(부지 경계) 4m 이내 도로굴착 공사"}
+    return {
+        "is_target": False,
+        "level": "advisory",
+        "reason": "참고(굴착 깊이 확인 필요) — 4m 초과 도로굴착 공사로 현장 굴착 깊이 확인 필요",
+    }
+
+
+def _extract_excavation_depth_m(item: dict[str, Any], text_blob: str) -> float:
+    for key in ("excavDpth", "digDpth", "dpth", "excavationM", "grndDpth"):
+        val = _to_float(item.get(key), 0.0)
+        if val > 0:
+            return round(val, 1)
+    m = re.search(r"굴착\s*(?:깊이|심도)?\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(?:m|미터)", text_blob, re.IGNORECASE)
+    if m:
+        return round(float(m.group(1)), 1)
+    return 0.0
+
+
+def fetch_road_occupancy_permits(
+    service_key: str,
+    region_keywords: list[str] | None = None,
+    num_rows: int = 100,
+    max_pages: int = 10,
+) -> list[dict[str, Any]]:
+    """국토교통부 도로점용허가내용 목록 Open API에서 지역(예: 화성시) 일치·유효 허가 건을 조회합니다."""
+    if not service_key:
+        return []
+    cache_key = ",".join(sorted(region_keywords or []))
+    if cache_key in _ROAD_OCCUPANCY_CACHE:
+        return _ROAD_OCCUPANCY_CACHE[cache_key]
+
+    url = os.getenv(
+        "ROAD_OCCUPANCY_API_URL",
+        "https://apis.data.go.kr/1613000/RoadOcPrmisnService/getRoadOcPrmisnList",
+    )
+    today_yyyymmdd = datetime.now(KST).strftime("%Y%m%d")
+
+    all_items: list[dict[str, Any]] = []
+    total_count = 0
+    pages_fetched = 0
+    for page in range(1, max_pages + 1):
+        params = {
+            "serviceKey": _decode_service_key(service_key),
+            "numOfRows": str(num_rows),
+            "pageNo": str(page),
+            "_type": "json",
+            "type": "json",
+        }
+        try:
+            resp = requests.get(url, params=params, timeout=20)
+            resp.raise_for_status()
+            total_count, page_items, err = _parse_archhub_response(resp)
+            if err:
+                print(f"[WARN] 도로점용허가 API 오류 (page={page}): {err}")
+                break
+            pages_fetched = page
+            if not page_items:
+                break
+            all_items.extend(page_items)
+            if len(all_items) >= total_count or len(page_items) < num_rows:
+                break
+        except Exception as exc:
+            print(f"[WARN] 도로점용허가 API 조회 실패 (page={page}): {exc}")
+            break
+
+    matched: list[dict[str, Any]] = []
+    for it in all_items:
+        end_day = _clean_date8(it.get("endDe") or it.get("endDay") or it.get("endYmd") or it.get("ocpyEndDe"))
+        if end_day and end_day < today_yyyymmdd:
+            continue
+        blob = " ".join(str(v) for v in it.values() if v)
+        if region_keywords and not any(kw in blob for kw in region_keywords):
+            continue
+        matched.append(it)
+
+    print(
+        f"[API] 도로점용허가 응답: totalCount={total_count}건, 수신={len(all_items)}건 ({pages_fetched}페이지), "
+        f"지역({','.join(region_keywords or ['전체'])}) 유효 건수={len(matched)}건"
+    )
+    if all_items:
+        for s_idx, sample in enumerate(all_items[:2], start=1):
+            print(f"  [ROAD SAMPLE {s_idx}] keys={list(sample.keys())[:10]}")
+
+    _ROAD_OCCUPANCY_CACHE[cache_key] = matched
+    return matched
+
+
+def build_sites_from_road_occupancy(
+    permits: list[dict[str, Any]],
+    school_geojson: dict,
+    vworld_key: str,
+    vworld_domain: str,
+    max_distance_m: float,
+    now_short: str,
+) -> list[dict[str, Any]]:
+    """도로점용·굴착 허가 건의 좌표를 조회해 학교 경계 150m 이내 건을 '도로굴착' 포맷으로 변환합니다."""
+    sites: list[dict[str, Any]] = []
+    for idx, item in enumerate(permits, start=1):
+        addr = ""
+        for field in ("locplc", "roadNm", "ocpyLoc", "adres", "platPlc", "lnmAdres", "rdnmadr", "pmsLoc"):
+            val = str(item.get(field) or "").strip()
+            if val:
+                addr = val
+                break
+
+        site_lat = _to_float(item.get("lat") or item.get("y") or item.get("lttud"))
+        site_lon = _to_float(item.get("lng") or item.get("lon") or item.get("x") or item.get("lgtud"))
+        if not (site_lat and site_lon):
+            if not addr:
+                continue
+            coords = geocode_address(addr, vworld_key, addr_type="ROAD")
+            if not coords:
+                continue
+            site_lon, site_lat = coords
+
+        site_geojson = vworld_wfs_cadastral_polygon(site_lon, site_lat, vworld_key, domain=vworld_domain) if vworld_key else None
+        if not site_geojson:
+            site_geojson = make_fallback_parcel_geojson(site_lon, site_lat, half_size_m=12.0)
+
+        dist_m = measure_boundary_distance_m(school_geojson, site_geojson)
+        if dist_m > max_distance_m:
+            continue
+
+        title = (
+            str(item.get("prmisnNm") or item.get("ocpyPrps") or item.get("cnsNm") or "").strip()
+            or f"{addr or '인근 도로'} 도로점용·굴착공사"
+        )
+        blob = " ".join(str(v) for v in item.values() if v)
+        excavation_m = _extract_excavation_depth_m(item, blob)
+        judgment = judge_road_excavation(dist_m, excavation_m)
+
+        start_day = _fmt_yyyymmdd(item.get("bgnde") or item.get("ocpyBgnde") or item.get("prmisnDe"))
+        end_day = _fmt_yyyymmdd(item.get("endDe") or item.get("endDay") or item.get("ocpyEndDe"))
+        period = f"{start_day or '허가일'} ~ {end_day or '종료일 미등록'}"
+
+        applicant = str(item.get("realApplcntNm") or item.get("applcntNm") or "").strip() or "도로점용 허가자 확인 필요"
+        channel_text = (
+            "이메일 자동 알림 대기"
+            if judgment["is_target"]
+            else ("참고(굴착 깊이 확인 필요)" if excavation_m <= 0 else "주변 참고 알림 대상")
+        )
+
+        sites.append(
+            {
+                "id": f"road-{idx}",
+                "name": title,
+                "address": addr or f"위도 {round(site_lat, 5)}, 경도 {round(site_lon, 5)}",
+                "type": "도로굴착",
+                "status": "도로점용 허가",
+                "contractor": applicant,
+                "siteManager": "현장 담당자 확인 필요",
+                "contact": str(item.get("telNo") or "").strip() or "관할 지자체 도로과 확인 필요",
+                "period": period,
+                "distanceM": dist_m,
+                "heightM": 0.0,
+                "floors": f"지하 굴착 {excavation_m}m" if excavation_m > 0 else "지하 굴착 (깊이 확인 필요)",
+                "excavationM": excavation_m,
+                "lat": round(site_lat, 6),
+                "lon": round(site_lon, 6),
+                "boundaryLatLng": to_wgs84_latlng_polygon(site_geojson),
+                "closestLine": compute_closest_line_latlng(school_geojson, site_geojson),
+                "detectedAt": now_short,
+                "channel": channel_text,
+                "read": False,
+                "_judgment": judgment,
+            }
+        )
+
+    sites.sort(key=lambda s: s["distanceM"])
+    return sites
+
+
+# ---------------------------------------------------------------------------
 # 4. 기상청 특보 조회 API (WthrWrnInfoService)
 # ---------------------------------------------------------------------------
 def fetch_kma_weather_warnings(
@@ -936,7 +1124,7 @@ def main() -> None:
                             seen_keys.add(dedup_key)
                             permits.append(p)
 
-            sites = build_sites_from_archhub(
+            arch_sites = build_sites_from_archhub(
                 permits=permits,
                 school_geojson=school_geojson,
                 vworld_key=vworld_key,
@@ -945,10 +1133,31 @@ def main() -> None:
                 now_short=now_short,
             )
 
+            # 도로점용허가내용 목록 API 조회 및 150m 이내 '도로굴착' 병합
+            region_tokens = [tok for tok in (school_addr.split()[:2]) if tok] or ["화성"]
+            road_keywords = list(dict.fromkeys([t.replace("경기도", "경기").replace("화성시", "화성") for t in region_tokens] + ["화성"]))
+            road_permits = fetch_road_occupancy_permits(
+                service_key=data_go_kr_key,
+                region_keywords=road_keywords,
+            )
+            road_sites = build_sites_from_road_occupancy(
+                permits=road_permits,
+                school_geojson=school_geojson,
+                vworld_key=vworld_key,
+                vworld_domain=vworld_domain,
+                max_distance_m=args.max_distance,
+                now_short=now_short,
+            )
+
+            sites = sorted(arch_sites + road_sites, key=lambda s: s["distanceM"])
+
             if sites:
-                print(f"[MATCH] {school_name}: 반경 {args.max_distance}m 이내 실제 인허가 공사 {len(sites)}건 감지")
+                print(
+                    f"[MATCH] {school_name}: 반경 {args.max_distance}m 이내 실제 공사 총 {len(sites)}건 "
+                    f"(건축인허가 {len(arch_sites)}건, 도로굴착 {len(road_sites)}건)"
+                )
             else:
-                print(f"[MATCH] {school_name}: 반경 {args.max_distance}m 이내 실제 인허가 공사 0건 (감지된 주변 공사가 없습니다)")
+                print(f"[MATCH] {school_name}: 반경 {args.max_distance}m 이내 실제 인허가·도로굴착 공사 0건 (감지된 주변 공사가 없습니다)")
 
             for site in sites:
                 judgment = site.pop("_judgment", {})

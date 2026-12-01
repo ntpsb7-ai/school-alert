@@ -754,6 +754,14 @@
             reason: `학교 담장(부지 경계) 4m 초과 50m 이하(${dist.toFixed(1)}m) 구간이며, 굴착영향거리(1.5 × ${exc.toFixed(1)}m + 4.0m = ${excLimit.toFixed(1)}m) 미만으로 안전성평가 대상입니다.`
           };
         }
+        if (site.type === "도로굴착" && exc <= 0) {
+          return {
+            isTarget: false,
+            level: "advisory",
+            badgeText: "참고(굴착 깊이 확인 필요)",
+            reason: `4m 초과(${dist.toFixed(1)}m) 도로굴착 공사로 굴착 깊이 정보가 미등록 상태입니다. 현장 굴착 깊이를 확인해 1.5 × 깊이 + 4.0m 기준 초과 여부를 점검하세요.`
+          };
+        }
         return {
           isTarget: false,
           level: "advisory",

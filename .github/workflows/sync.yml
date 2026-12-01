@@ -27,6 +27,7 @@ jobs:
       - name: 공공데이터 수집 · 거리 계산 · 알림 발송
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          ROAD_OCCUPANCY_API_URL: ${{ secrets.ROAD_OCCUPANCY_API_URL }}
           VWORLD_API_KEY: ${{ secrets.VWORLD_API_KEY }}
           VWORLD_DOMAIN: ${{ secrets.VWORLD_DOMAIN }}
           SCHOOLINFO_API_KEY: ${{ secrets.SCHOOLINFO_API_KEY }}
