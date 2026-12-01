@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>학교앞공사알리미 | 교육시설 안전성평가 자동 감지 대시보드</title>
+  <title>학교앞공사알리미 | 교육시설 안전성평가 대시보드</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -11,590 +12,655 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
     body {
-      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #f8fafc;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      background-color: #F2F5FA;
       color: #0f172a;
+      -webkit-font-smoothing: antialiased;
     }
-    .tab-active {
-      background-color: #0f172a;
+    .nav-pill-active {
+      background-color: #0F2544;
       color: #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 37, 68, 0.18);
     }
-    .tab-inactive {
-      background-color: #ffffff;
+    .nav-pill-inactive {
+      background-color: transparent;
       color: #475569;
     }
-    .tab-inactive:hover {
-      background-color: #f1f5f9;
+    .nav-pill-inactive:hover {
+      background-color: #F2F5FA;
+      color: #0f172a;
     }
     .leaflet-container {
-      font-family: 'Noto Sans KR', sans-serif;
+      font-family: "Pretendard Variable", Pretendard, sans-serif;
       z-index: 10;
     }
     .dist-badge-icon {
-      background: #0f172a;
+      background: #0F2544;
       color: #ffffff;
       border-radius: 9999px;
-      padding: 2px 8px;
+      padding: 2px 10px;
       font-size: 14px;
       font-weight: 700;
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
       border: 2px solid #ffffff;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+      box-shadow: 0 3px 10px rgba(15, 37, 68, 0.35);
       display: inline-flex;
       align-items: center;
       justify-content: center;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen bg-[#F2F5FA] text-slate-900 overflow-x-hidden">
 
-  <!-- Top Navigation Bar -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
-      <button id="btn-brand-home" type="button" class="flex items-center gap-3 cursor-pointer text-left hover:opacity-85 transition focus:outline-none" title="처음 화면으로 이동">
-        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
-          <i data-lucide="shield-check" class="w-5 h-5"></i>
-        </div>
-        <div>
-          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">학교앞공사알리미</h1>
-        </div>
-      </button>
+  <!-- Mobile Backdrop for Slide-Out Sidebar -->
+  <div id="sidebar-backdrop" class="fixed inset-0 z-40 hidden bg-slate-900/40 backdrop-blur-xs lg:hidden"></div>
 
-      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-        <div class="flex items-center gap-2 flex-1 sm:flex-initial">
-          <label for="school-select" class="sr-only">학교 선택</label>
-          <select id="school-select" class="w-full sm:w-64 text-lg font-medium bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
-          </select>
-          <button id="btn-open-add-school" type="button" class="inline-flex items-center gap-1 px-3 py-2 text-sm font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 whitespace-nowrap transition" title="모니터링 학교 추가">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>학교 추가</span>
-          </button>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <button id="btn-toggle-weather" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-2 text-sm font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition" title="기상특보 알림 확인">
-            <i data-lucide="cloud-sun" class="w-4 h-4 text-sky-600"></i>
-            <span class="hidden md:inline">기상: 정상</span>
-          </button>
-          <button id="btn-sync-now" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition" title="화면 새로고침">
-            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-            <span class="hidden lg:inline">새로고침</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Navigation Tabs (4 Simplified Tabs) -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-3 pt-1 flex items-center gap-2 overflow-x-auto">
-      <button type="button" data-tab="overview" class="nav-tab tab-active inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm sm:text-base font-medium whitespace-nowrap transition">
-        <i data-lucide="map" class="w-4 h-4"></i>
-        <span>통합 대시보드 · 실제 지도</span>
-      </button>
-      <button type="button" data-tab="alerts" class="nav-tab tab-inactive inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm sm:text-base font-medium whitespace-nowrap border border-slate-200 transition">
-        <i data-lucide="bell" class="w-4 h-4"></i>
-        <span>자동 알림함</span>
-        <span id="badge-unread-alerts" class="ml-1 px-1.5 py-0.5 text-sm rounded-full bg-rose-600 text-white font-semibold">0</span>
-      </button>
-      <button type="button" data-tab="manual" class="nav-tab tab-inactive inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm sm:text-base font-medium whitespace-nowrap border border-slate-200 transition">
-        <i data-lucide="compass" class="w-4 h-4"></i>
-        <span>수동 측정 판별</span>
-      </button>
-      <button type="button" data-tab="checklist" class="nav-tab tab-inactive inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm sm:text-base font-medium whitespace-nowrap border border-slate-200 transition">
-        <i data-lucide="clipboard-check" class="w-4 h-4"></i>
-        <span>점검표 · 필수 서류</span>
-      </button>
-    </div>
-  </header>
-
-  <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4">
-
-    <!-- Top-most 1-Line "오늘 할 일" Summary Banner -->
-    <section id="today-todo-banner" class="rounded-xl border px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 bg-rose-50 border-rose-200">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="px-2 py-0.5 rounded-md text-sm font-bold bg-rose-600 text-white shrink-0">오늘 할 일</span>
-        <p id="today-todo-text" class="text-sm sm:text-base font-semibold text-rose-950 truncate">안전성평가 대상 공사를 확인하는 중입니다...</p>
-      </div>
-      <button id="btn-todo-action" type="button" class="text-sm font-bold text-rose-700 hover:text-rose-900 underline shrink-0">점검표·서류 바로가기 →</button>
-    </section>
-
-    <!-- Weather Advisory Banner (Shown only when active) -->
-    <section id="weather-banner" class="hidden bg-rose-50 rounded-xl border border-rose-300 px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <span class="p-2 rounded-lg bg-rose-100 text-rose-600 shrink-0">
-          <i data-lucide="cloud-lightning" class="w-4 h-4"></i>
-        </span>
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="text-sm sm:text-base font-bold text-rose-900" id="weather-title">기상청 강풍·호우 주의보 발령 중</span>
-            <span class="px-2 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white">특보 발령</span>
+  <!-- Left Fixed Vertical Sidebar (PC/Tablet Landscape) & Slide Drawer (Mobile) -->
+  <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-white border-r border-slate-200/80 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
+    <!-- Top Section: Brand + School Search/Select + Vertical Nav -->
+    <div class="p-5 space-y-6 overflow-y-auto flex-1">
+      <!-- ① Brand Home Button -->
+      <div class="flex items-center justify-between gap-2">
+        <button id="btn-brand-home" type="button" class="flex items-center gap-3 cursor-pointer text-left hover:opacity-85 transition focus:outline-none" title="처음 화면으로 이동">
+          <div class="w-11 h-11 rounded-2xl bg-[#2563EB] text-white flex items-center justify-center shadow-sm shrink-0">
+            <i data-lucide="shield-check" class="w-6 h-6"></i>
           </div>
-          <p class="text-sm text-rose-800" id="weather-desc">평가 대상 공사 현장의 외부 비계·크레인·굴착 작업 중지를 확인해 주세요.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- KPI Cards (3 Core Metrics — Hidden on Checklist Tab) -->
-    <section id="kpi-cards-section" class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4" aria-label="핵심 요약 지표">
-      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
-        <div>
-          <span class="text-sm font-medium text-slate-500">안전성평가 대상</span>
-          <div class="mt-1 flex items-baseline gap-1.5">
-            <span id="kpi-target-count" class="text-3xl font-bold text-rose-600">0</span>
-            <span class="text-sm text-slate-500">건 (점검 필요)</span>
-          </div>
-        </div>
-        <span class="p-2.5 rounded-xl bg-rose-50 text-rose-600"><i data-lucide="alert-triangle" class="w-5 h-5"></i></span>
-      </div>
-
-      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
-        <div>
-          <span class="text-sm font-medium text-slate-500">주변 참고 공사</span>
-          <div class="mt-1 flex items-baseline gap-1.5">
-            <span id="kpi-advisory-count" class="text-3xl font-bold text-amber-600">0</span>
-            <span class="text-sm text-slate-500">건 (참고용)</span>
-          </div>
-        </div>
-        <span class="p-2.5 rounded-xl bg-amber-50 text-amber-600"><i data-lucide="info" class="w-5 h-5"></i></span>
-      </div>
-
-      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
-        <div>
-          <span class="text-sm font-medium text-slate-500">가장 가까운 공사 거리</span>
-          <div class="mt-1 flex items-baseline gap-1.5">
-            <span id="kpi-min-distance" class="text-3xl font-bold text-slate-900">-</span>
-            <span class="text-sm text-slate-500">학교 담장(부지 경계) 기준</span>
-          </div>
-        </div>
-        <span class="p-2.5 rounded-xl bg-blue-50 text-blue-600"><i data-lucide="ruler" class="w-5 h-5"></i></span>
-      </div>
-    </section>
-
-    <!-- TAB 1: Overview & Real Leaflet Map -->
-    <section id="view-overview" class="tab-view grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <!-- Real Map Panel -->
-      <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900">학교 주변 공사 실제 지도</h2>
-            <p class="text-sm text-slate-500">지도의 학교 위치를 클릭하면 바로 학교를 추가할 수 있으며, 공사 구역을 누르면 상세 정보를 확인합니다</p>
+            <h1 class="text-xl font-extrabold text-[#0F2544] tracking-tight leading-tight">학교앞공사알리미</h1>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-base font-semibold">
-              <button id="btn-map-street" type="button" class="px-2.5 py-1 rounded-md bg-slate-900 text-white transition">일반 지도</button>
-              <button id="btn-map-satellite" type="button" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">위성 지도</button>
-              <button id="btn-map-cadastral" type="button" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition" title="브이월드 인증키 설정 후 지적공부(연속지적도) 경계선을 표시합니다">지적공부(연속지적도)</button>
-            </div>
-            <button id="btn-map-zoom-in" type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-bold text-lg" title="확대">+</button>
-            <button id="btn-map-zoom-out" type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-bold text-lg" title="축소">−</button>
-            <button id="btn-map-fit" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-base font-semibold" title="학교 중심 맞춤">
-              <i data-lucide="crosshair" class="w-4 h-4"></i>
-              <span>학교 중심</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="relative flex-1 min-h-[420px]">
-          <div id="real-map" class="w-full h-[420px] sm:h-[460px]"></div>
-        </div>
-
-        <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block"></span>학교 담장(부지 경계)</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-600 inline-block"></span>평가 대상</span>
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span>비대상 참고</span>
-          </div>
-          <span>반경 원: <strong class="text-rose-600">4m</strong> · <strong class="text-orange-600">50m</strong> · <strong class="text-slate-600">150m</strong></span>
-        </div>
+        </button>
+        <button id="btn-close-mobile-menu" type="button" class="lg:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100" aria-label="메뉴 닫기">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
       </div>
 
-      <!-- Right Column: Site List & Detailed Site Card -->
-      <div class="lg:col-span-5 space-y-4">
-        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <h3 class="text-base font-bold text-slate-900 mb-2.5">감지된 주변 공사 목록</h3>
-          <div id="site-list-container" class="space-y-2 max-h-52 overflow-y-auto pr-1"></div>
+      <!-- ② Searchable School Selector + Favorite + Add School Button -->
+      <div class="rounded-2xl bg-[#F2F5FA] border border-slate-200/80 p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <label for="school-search-input" class="text-sm font-bold text-slate-700">모니터링 학교</label>
+          <button id="btn-toggle-fav-school" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-sm font-semibold text-amber-700 bg-white border border-slate-200/80 hover:bg-amber-50 transition" title="현재 학교 즐겨찾기">
+            <span id="fav-star-icon">☆</span>
+            <span>즐겨찾기</span>
+          </button>
         </div>
 
-        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm" id="selected-site-card">
-          <div class="flex items-start justify-between gap-2 mb-3">
-            <div>
-              <span id="detail-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-semibold mb-1.5"></span>
-              <h3 id="detail-title" class="text-lg font-bold text-slate-900">공사를 선택하세요</h3>
-              <p id="detail-address" class="text-sm text-slate-500 mt-0.5"></p>
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="school-search-input" type="text" placeholder="학교명 검색..." class="w-full text-sm bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <label for="school-select" class="sr-only">학교 선택</label>
+        <select id="school-select" class="w-full text-base font-semibold bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </select>
+
+        <button id="btn-open-add-school" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold text-[#2563EB] bg-blue-50/90 border border-blue-200/80 hover:bg-blue-100 transition" title="모니터링 학교 추가">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>학교 추가</span>
+        </button>
+      </div>
+
+      <!-- ③ Vertical Navigation Menu (4 Items) -->
+      <nav class="space-y-1.5" aria-label="주 메뉴">
+        <button type="button" data-tab="overview" class="nav-tab nav-pill-active w-full flex items-center justify-between px-4 py-3 rounded-2xl text-base font-semibold transition">
+          <span class="inline-flex items-center gap-3">
+            <i data-lucide="map" class="w-5 h-5"></i>
+            <span>통합 대시보드 · 지도</span>
+          </span>
+        </button>
+
+        <button type="button" data-tab="alerts" class="nav-tab nav-pill-inactive w-full flex items-center justify-between px-4 py-3 rounded-2xl text-base font-semibold transition">
+          <span class="inline-flex items-center gap-3">
+            <i data-lucide="bell" class="w-5 h-5"></i>
+            <span>자동 알림함</span>
+          </span>
+          <span id="badge-unread-alerts" class="px-2 py-0.5 text-sm rounded-full bg-rose-600 text-white font-bold tabular-nums">0</span>
+        </button>
+
+        <button type="button" data-tab="manual" class="nav-tab nav-pill-inactive w-full flex items-center justify-between px-4 py-3 rounded-2xl text-base font-semibold transition">
+          <span class="inline-flex items-center gap-3">
+            <i data-lucide="compass" class="w-5 h-5"></i>
+            <span>수동 측정 판별</span>
+          </span>
+        </button>
+
+        <button type="button" data-tab="checklist" class="nav-tab nav-pill-inactive w-full flex items-center justify-between px-4 py-3 rounded-2xl text-base font-semibold transition">
+          <span class="inline-flex items-center gap-3">
+            <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+            <span>점검표 · 서류 검토</span>
+          </span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ④ Bottom Fixed Area: Weather Status Chip + Refresh -->
+    <div class="p-4 border-t border-slate-200/80 bg-slate-50/70 space-y-2">
+      <div class="flex items-center gap-2">
+        <button id="btn-toggle-weather" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200/80 rounded-2xl hover:bg-slate-50 shadow-xs transition" title="기상특보 알림 확인">
+          <i data-lucide="cloud-sun" class="w-4 h-4 text-sky-600"></i>
+          <span>기상: 정상</span>
+        </button>
+        <button id="btn-sync-now" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200/80 rounded-2xl hover:bg-slate-50 shadow-xs transition" title="데이터 새로고침">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span>새로고침</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Workspace Area -->
+  <div class="lg:pl-72 min-h-screen flex flex-col">
+
+    <!-- Mobile Compact Header & Horizontal Tab Bar (< lg) -->
+    <header class="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+      <div class="px-4 py-3 flex items-center justify-between gap-2">
+        <button id="btn-brand-home-mobile" type="button" class="flex items-center gap-2.5 cursor-pointer text-left">
+          <div class="w-9 h-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center shadow-sm shrink-0">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <span class="text-lg font-extrabold text-[#0F2544]">학교앞공사알리미</span>
+        </button>
+        <button id="btn-mobile-menu" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold bg-[#F2F5FA] text-slate-800 border border-slate-200/80">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+          <span>학교·메뉴</span>
+        </button>
+      </div>
+      <div class="px-3 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
+        <button type="button" data-tab="overview" class="mobile-nav-tab nav-pill-active px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition">대시보드 · 지도</button>
+        <button type="button" data-tab="alerts" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">자동 알림함</button>
+        <button type="button" data-tab="manual" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">수동 측정</button>
+        <button type="button" data-tab="checklist" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">점검표 · 서류</button>
+      </div>
+    </header>
+
+    <!-- Main White Bento Workspace -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-7 py-5 space-y-5">
+
+      <!-- Top-most 1-Line "오늘 할 일" Summary Banner -->
+      <section id="today-todo-banner" class="rounded-2xl border px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2 bg-rose-50 border-rose-200/90">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="px-2.5 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white shrink-0">오늘 할 일</span>
+          <p id="today-todo-text" class="text-sm sm:text-base font-semibold text-rose-950 truncate">안전성평가 대상 공사를 확인하는 중입니다...</p>
+        </div>
+        <button id="btn-todo-action" type="button" class="text-sm font-bold text-rose-700 hover:text-rose-900 underline shrink-0">점검표·서류 바로가기 →</button>
+      </section>
+
+      <!-- Weather Advisory Banner (Shown only when active) -->
+      <section id="weather-banner" class="hidden bg-rose-50 rounded-2xl border border-rose-300 px-4 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="p-2.5 rounded-xl bg-rose-100 text-rose-600 shrink-0">
+            <i data-lucide="cloud-lightning" class="w-5 h-5"></i>
+          </span>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-base font-bold text-rose-900" id="weather-title">기상청 강풍·호우 주의보 발령 중</span>
+              <span class="px-2.5 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white">특보 발령</span>
+            </div>
+            <p class="text-sm text-rose-800 mt-0.5" id="weather-desc">평가 대상 공사 현장의 외부 비계·크레인·굴착 작업 중지를 확인해 주세요.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- KPI Bento Cards (3 Core Metrics — Hidden on Checklist Tab) -->
+      <section id="kpi-cards-section" class="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-label="핵심 요약 지표">
+        <div class="rounded-3xl border border-rose-200/70 bg-gradient-to-br from-white via-rose-50/40 to-rose-100/60 p-5 shadow-sm flex items-center justify-between">
+          <div>
+            <span class="text-sm font-semibold text-slate-600">안전성평가 대상</span>
+            <div class="mt-1.5 flex items-baseline gap-2">
+              <span id="kpi-target-count" class="text-4xl font-extrabold text-rose-600 tabular-nums">0</span>
+              <span class="text-sm font-medium text-slate-600">건 (점검 필요)</span>
             </div>
           </div>
+          <span class="w-12 h-12 rounded-2xl bg-white/90 text-rose-600 border border-rose-100 shadow-xs flex items-center justify-center shrink-0">
+            <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+          </span>
+        </div>
 
-          <div class="grid grid-cols-3 gap-2 bg-slate-50 rounded-lg p-3 border border-slate-200 mb-3 text-center">
-            <div>
-              <div class="text-sm text-slate-500">경계 이격거리</div>
-              <div id="detail-distance" class="text-lg font-bold text-slate-900 mt-0.5">-</div>
-            </div>
-            <div>
-              <div class="text-sm text-slate-500">건축 최고높이</div>
-              <div id="detail-height" class="text-lg font-bold text-slate-900 mt-0.5">-</div>
-            </div>
-            <div>
-              <div class="text-sm text-slate-500">공사 구분</div>
-              <div id="detail-type" class="text-base font-semibold text-slate-800 mt-1">-</div>
+        <div class="rounded-3xl border border-amber-200/70 bg-gradient-to-br from-white via-amber-50/40 to-amber-100/50 p-5 shadow-sm flex items-center justify-between">
+          <div>
+            <span class="text-sm font-semibold text-slate-600">주변 참고 공사</span>
+            <div class="mt-1.5 flex items-baseline gap-2">
+              <span id="kpi-advisory-count" class="text-4xl font-extrabold text-amber-600 tabular-nums">0</span>
+              <span class="text-sm font-medium text-slate-600">건 (참고용)</span>
             </div>
           </div>
+          <span class="w-12 h-12 rounded-2xl bg-white/90 text-amber-600 border border-amber-100 shadow-xs flex items-center justify-center shrink-0">
+            <i data-lucide="info" class="w-6 h-6"></i>
+          </span>
+        </div>
 
-          <!-- Contractor & Permit Details Grid -->
-          <div class="grid grid-cols-2 gap-x-3 gap-y-2 bg-white rounded-lg p-3 border border-slate-200 mb-3 text-sm">
-            <div>
-              <span class="text-sm text-slate-400 block">시공사명</span>
-              <span id="detail-contractor" class="font-semibold text-slate-800">-</span>
-            </div>
-            <div>
-              <span class="text-sm text-slate-400 block">현장대리인 (담당자)</span>
-              <span id="detail-manager" class="font-semibold text-slate-800">-</span>
-            </div>
-            <div>
-              <span class="text-sm text-slate-400 block">연락처</span>
-              <span id="detail-contact" class="font-semibold text-blue-700">-</span>
-            </div>
-            <div>
-              <span class="text-sm text-slate-400 block">인허가 상태</span>
-              <span id="detail-status" class="font-semibold text-slate-800">-</span>
-            </div>
-            <div class="col-span-2 pt-1 border-t border-slate-100">
-              <span class="text-sm text-slate-400 block">공사 기간</span>
-              <span id="detail-period" class="font-semibold text-slate-800">-</span>
+        <div class="rounded-3xl border border-blue-200/70 bg-gradient-to-br from-white via-sky-50/40 to-blue-100/60 p-5 shadow-sm flex items-center justify-between">
+          <div>
+            <span class="text-sm font-semibold text-slate-600">가장 가까운 거리</span>
+            <div class="mt-1.5 flex items-baseline gap-2">
+              <span id="kpi-min-distance" class="text-4xl font-extrabold text-[#0F2544] tabular-nums">-</span>
+              <span class="text-sm font-medium text-slate-600">학교 담장 기준</span>
             </div>
           </div>
+          <span class="w-12 h-12 rounded-2xl bg-white/90 text-[#2563EB] border border-blue-100 shadow-xs flex items-center justify-center shrink-0">
+            <i data-lucide="ruler" class="w-6 h-6"></i>
+          </span>
+        </div>
+      </section>
 
-          <div id="detail-reason-box" class="rounded-lg p-3 text-sm leading-relaxed mb-3 border"></div>
+      <!-- TAB 1: Overview & Wide Real Leaflet Map Bento -->
+      <section id="view-overview" class="tab-view grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <!-- Wide Real Map Card with Floating Frosted-Glass Pills -->
+        <div class="xl:col-span-8 bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+          <div class="relative flex-1 min-h-[480px] lg:min-h-[560px]">
+            <!-- Top-Left Floating Frosted-Glass Layer Pill -->
+            <div class="absolute top-3.5 left-3.5 z-[400] inline-flex flex-wrap items-center gap-1 bg-white/85 backdrop-blur-md shadow-md rounded-full border border-white/70 p-1 text-sm font-semibold">
+              <button id="btn-map-street" type="button" class="px-3.5 py-1.5 rounded-full bg-[#0F2544] text-white transition">일반 지도</button>
+              <button id="btn-map-satellite" type="button" class="px-3.5 py-1.5 rounded-full text-slate-700 hover:bg-slate-100 transition">위성 지도</button>
+              <button id="btn-map-cadastral" type="button" class="px-3.5 py-1.5 rounded-full text-slate-700 hover:bg-slate-100 transition" title="현재 지적공부(연속지적도) 연동 준비 중입니다">지적공부</button>
+            </div>
 
-          <div class="mt-3 flex flex-wrap gap-2">
-            <button id="btn-go-checklist" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm sm:text-base font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
-              <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+            <!-- Top-Right Floating Frosted-Glass Zoom & Center Pill -->
+            <div class="absolute top-3.5 right-3.5 z-[400] inline-flex items-center gap-1 bg-white/85 backdrop-blur-md shadow-md rounded-full border border-white/70 p-1 text-sm font-semibold">
+              <button id="btn-map-zoom-in" type="button" class="w-9 h-9 inline-flex items-center justify-center rounded-full text-slate-800 hover:bg-slate-100 font-bold text-lg transition" title="확대">+</button>
+              <button id="btn-map-zoom-out" type="button" class="w-9 h-9 inline-flex items-center justify-center rounded-full text-slate-800 hover:bg-slate-100 font-bold text-lg transition" title="축소">−</button>
+              <button id="btn-map-fit" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blue-50 text-[#2563EB] hover:bg-blue-100 text-sm font-bold transition" title="학교 중심 맞춤">
+                <i data-lucide="crosshair" class="w-4 h-4"></i>
+                <span>학교 중심</span>
+              </button>
+            </div>
+
+            <div id="real-map" class="w-full h-[480px] lg:h-[580px]"></div>
+          </div>
+
+          <div class="px-5 py-3 bg-white border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+            <div class="flex flex-wrap items-center gap-4">
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#2563EB] inline-block"></span>학교 담장(부지 경계)</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-600 inline-block"></span>평가 대상</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>비대상 참고</span>
+            </div>
+            <span class="text-sm text-slate-500">지도 클릭 시 바로 학교 추가 · 반경 <strong class="text-rose-600 tabular-nums">4m</strong> · <strong class="text-orange-600 tabular-nums">50m</strong> · <strong class="text-slate-700 tabular-nums">150m</strong></span>
+          </div>
+        </div>
+
+        <!-- Right Column: Site List + Selected Site Detail Bento Cards -->
+        <div class="xl:col-span-4 space-y-4">
+          <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
+            <h3 class="text-base font-bold text-slate-900 mb-3">감지된 주변 공사 목록</h3>
+            <div id="site-list-container" class="space-y-2.5 max-h-56 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm" id="selected-site-card">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <span id="detail-badge" class="inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2"></span>
+                <h3 id="detail-title" class="text-lg font-bold text-slate-900">공사를 선택하세요</h3>
+                <p id="detail-address" class="text-sm text-slate-500 mt-0.5"></p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 bg-[#F2F5FA] rounded-2xl p-3 border border-slate-200/70 mb-3 text-center">
+              <div>
+                <div class="text-sm text-slate-500">이격거리</div>
+                <div id="detail-distance" class="text-lg font-extrabold text-[#0F2544] mt-0.5 tabular-nums">-</div>
+              </div>
+              <div>
+                <div class="text-sm text-slate-500">최고높이</div>
+                <div id="detail-height" class="text-lg font-extrabold text-[#0F2544] mt-0.5 tabular-nums">-</div>
+              </div>
+              <div>
+                <div class="text-sm text-slate-500">공사 구분</div>
+                <div id="detail-type" class="text-base font-bold text-slate-800 mt-1">-</div>
+              </div>
+            </div>
+
+            <!-- Contractor & Permit Details -->
+            <div class="grid grid-cols-2 gap-x-3 gap-y-2 bg-slate-50/70 rounded-2xl p-3.5 border border-slate-200/70 mb-3 text-sm">
+              <div>
+                <span class="text-slate-400 block">시공사명</span>
+                <span id="detail-contractor" class="font-semibold text-slate-800">-</span>
+              </div>
+              <div>
+                <span class="text-slate-400 block">현장대리인</span>
+                <span id="detail-manager" class="font-semibold text-slate-800">-</span>
+              </div>
+              <div>
+                <span class="text-slate-400 block">연락처</span>
+                <span id="detail-contact" class="font-semibold text-[#2563EB] tabular-nums">-</span>
+              </div>
+              <div>
+                <span class="text-slate-400 block">인허가 상태</span>
+                <span id="detail-status" class="font-semibold text-slate-800">-</span>
+              </div>
+              <div class="col-span-2 pt-1.5 border-t border-slate-200/70">
+                <span class="text-slate-400 block">공사 기간</span>
+                <span id="detail-period" class="font-semibold text-slate-800 tabular-nums">-</span>
+              </div>
+            </div>
+
+            <div id="detail-reason-box" class="rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border"></div>
+
+            <button id="btn-go-checklist" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-base font-bold bg-[#2563EB] text-white hover:bg-blue-700 shadow-sm transition">
+              <i data-lucide="clipboard-list" class="w-5 h-5"></i>
               <span>점검표 · 서류 확인하기</span>
             </button>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- TAB 2: Two-Tier Automatic Notification Center -->
-    <section id="view-alerts" class="tab-view hidden space-y-4">
-      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 class="text-lg sm:text-xl font-bold text-slate-900">이원화(2단계) 자동 알림함</h2>
-            <p class="text-sm text-slate-500 mt-0.5">PC·스마트폰이 꺼져 있어도 매일 새벽 자동 확인을 통해 감지된 주변 공사 알림 내역입니다.</p>
+      <!-- TAB 2: Two-Tier Automatic Notification Center -->
+      <section id="view-alerts" class="tab-view hidden space-y-4">
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 class="text-xl font-bold text-slate-900">이원화(2단계) 자동 알림함</h2>
+              <p class="text-sm text-slate-500 mt-0.5">PC·스마트폰이 꺼져 있어도 매일 자동 확인을 통해 감지된 주변 공사 알림 내역입니다.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-[#F2F5FA] border border-slate-200/80 text-sm font-medium text-slate-700 cursor-pointer">
+                <input id="toggle-weekly-digest" type="checkbox" checked class="w-4 h-4 accent-[#2563EB] rounded" />
+                <span>50m 초과 비대상 주 1회 요약 묶음</span>
+              </label>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-alert-filter="all" class="alert-filter-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-[#0F2544] text-white">전체</button>
+                <button type="button" data-alert-filter="target" class="alert-filter-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">평가 대상 (경고)</button>
+                <button type="button" data-alert-filter="advisory" class="alert-filter-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">비대상 참고</button>
+              </div>
+            </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 cursor-pointer">
-              <input id="toggle-weekly-digest" type="checkbox" checked class="w-3.5 h-3.5 accent-blue-600 rounded" />
-              <span>50m 초과 비대상 주 1회 요약 묶음</span>
-            </label>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" data-alert-filter="all" class="alert-filter-btn px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-900 text-white">전체</button>
-              <button type="button" data-alert-filter="target" class="alert-filter-btn px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">평가 대상 (경고)</button>
-              <button type="button" data-alert-filter="advisory" class="alert-filter-btn px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">비대상 주변 공사 (참고)</button>
+
+          <div id="alerts-list-container" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Manual Measurement & Assessment Checker -->
+      <section id="view-manual" class="tab-view hidden space-y-5">
+        <div class="bg-gradient-to-r from-blue-50 via-white to-sky-50 rounded-3xl border border-blue-200/80 p-5 shadow-sm">
+          <div class="flex items-start gap-3">
+            <span class="p-2.5 rounded-2xl bg-[#2563EB] text-white shrink-0 mt-0.5">
+              <i data-lucide="ruler" class="w-5 h-5"></i>
+            </span>
+            <div class="space-y-1">
+              <h2 class="text-base font-bold text-[#0F2544]">거리 측정 기준: 학교 부지 경계선(담장·지적경계) ↔ 공사 대지경계선 최단 직선거리</h2>
+              <p class="text-sm text-slate-700 leading-relaxed">
+                건물 외벽 간 거리가 아니라 <strong>학교 담장(부지 경계선)에서 공사장 대지경계선까지의 최단 직선거리</strong>로 판별합니다.
+                ① <strong>4m 이내</strong>: 규모와 무관하게 무조건 대상 /
+                ② <strong>4m 초과 ~ 50m 이하</strong>: 이격거리가 <strong>건축 최고높이 미만</strong>이거나 <strong>굴착영향거리(1.5 × 굴착깊이 + 4.0m) 미만</strong>이면 평가 대상입니다.
+              </p>
             </div>
           </div>
         </div>
 
-        <div id="alerts-list-container" class="space-y-3"></div>
-      </div>
-    </section>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-6 bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm">
+            <h3 class="text-lg font-bold text-slate-900 mb-1">수동 측정 수치 입력 및 평가 대상 판별</h3>
+            <p class="text-sm text-slate-500 mb-4">현장에서 줄자·레이저·도면으로 측정한 이격거리와 공사 규모를 입력하면 즉시 법적 대상 여부를 판정합니다.</p>
 
-    <!-- TAB 3: Manual Measurement & Assessment Checker -->
-    <section id="view-manual" class="tab-view hidden space-y-4">
-      <!-- Measurement Standard Explanation Card -->
-      <div class="bg-blue-50 rounded-xl border border-blue-200 p-4 shadow-sm">
-        <div class="flex items-start gap-3">
-          <span class="p-2 rounded-lg bg-blue-600 text-white shrink-0 mt-0.5">
-            <i data-lucide="ruler" class="w-4 h-4"></i>
-          </span>
-          <div class="space-y-1">
-            <h2 class="text-base font-bold text-blue-950">거리 측정 기준: 학교 부지 경계선(담장·지적경계) ↔ 공사 대지경계선 최단 직선거리</h2>
-            <p class="text-sm text-blue-900 leading-relaxed">
-              건물 외벽 간 거리가 아니라 <strong>학교 담장(부지 경계선)에서 공사장 대지경계선까지의 최단 직선거리</strong>로 판별합니다.
-              ① <strong>4m 이내</strong>: 규모와 무관하게 무조건 대상 /
-              ② <strong>4m 초과 ~ 50m 이하</strong>: 이격거리가 <strong>건축 최고높이 미만</strong>이거나 <strong>굴착영향거리(1.5 × 굴착깊이 + 4.0m) 미만</strong>이면 평가 대상입니다.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm">
-          <h3 class="text-lg font-bold text-slate-900 mb-1">수동 측정 수치 입력 및 평가 대상 판별</h3>
-          <p class="text-sm text-slate-500 mb-4">현장에서 줄자·레이저·도면으로 측정한 이격거리와 공사 규모를 입력하면 즉시 법적 대상 여부를 판정합니다.</p>
-
-          <form id="manual-check-form" class="space-y-3.5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="manual-name" class="block text-sm font-semibold text-slate-700 mb-1">공사 현장명</label>
-                <input id="manual-name" type="text" value="학교 앞 신축 상가 현장" required class="w-full text-base border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <form id="manual-check-form" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="manual-name" class="block text-sm font-semibold text-slate-700 mb-1">공사 현장명</label>
+                  <input id="manual-name" type="text" value="학교 앞 신축 상가 현장" required class="w-full text-base border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label for="manual-type" class="block text-sm font-semibold text-slate-700 mb-1">공사 구분</label>
+                  <select id="manual-type" class="w-full text-base border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="신축공사">신축공사</option>
+                    <option value="해체공사">해체공사</option>
+                    <option value="증·개축">증·개축</option>
+                    <option value="도로굴착">도로굴착</option>
+                  </select>
+                </div>
               </div>
-              <div>
-                <label for="manual-type" class="block text-sm font-semibold text-slate-700 mb-1">공사 구분</label>
-                <select id="manual-type" class="w-full text-base border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  <option value="신축공사">신축공사</option>
-                  <option value="해체공사">해체공사</option>
-                  <option value="증·개축">증·개축</option>
-                  <option value="도로굴착">도로굴착</option>
-                </select>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label for="manual-dist" class="block text-sm font-semibold text-slate-700 mb-1">실측 거리 (m)</label>
+                  <input id="manual-dist" type="number" step="0.1" min="0" value="12.5" required class="w-full text-base tabular-nums border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label for="manual-floors" class="block text-sm font-semibold text-slate-700 mb-1">지상 층수</label>
+                  <input id="manual-floors" type="number" min="0" value="5" class="w-full text-base tabular-nums border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label for="manual-height" class="block text-sm font-semibold text-slate-700 mb-1">최고 높이 (m)</label>
+                  <input id="manual-height" type="number" step="0.1" min="0" value="18.0" class="w-full text-base tabular-nums border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label for="manual-excavation" class="block text-sm font-semibold text-slate-700 mb-1">굴착 깊이 (m)</label>
+                  <input id="manual-excavation" type="number" step="0.1" min="0" value="6.0" class="w-full text-base tabular-nums border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
               </div>
-            </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label for="manual-dist" class="block text-sm font-semibold text-slate-700 mb-1">실측 거리 (m)</label>
-                <input id="manual-dist" type="number" step="0.1" min="0" value="12.5" required class="w-full text-base border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>
-              <div>
-                <label for="manual-floors" class="block text-sm font-semibold text-slate-700 mb-1">지상 층수</label>
-                <input id="manual-floors" type="number" min="0" value="5" class="w-full text-base border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>
-              <div>
-                <label for="manual-height" class="block text-sm font-semibold text-slate-700 mb-1">최고 높이 (m)</label>
-                <input id="manual-height" type="number" step="0.1" min="0" value="18.0" class="w-full text-base border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>
-              <div>
-                <label for="manual-excavation" class="block text-sm font-semibold text-slate-700 mb-1">굴착 깊이 (m)</label>
-                <input id="manual-excavation" type="number" step="0.1" min="0" value="6.0" class="w-full text-base border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>
-            </div>
-
-            <div class="pt-1 flex flex-wrap gap-2">
-              <button type="submit" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg text-sm sm:text-base font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
-                <i data-lucide="calculator" class="w-4 h-4"></i>
-                <span>즉시 대상 여부 판별하기</span>
-              </button>
-              <button id="btn-add-manual-site" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg text-sm sm:text-base font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition">
-                <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                <span>모니터링 목록에 등록</span>
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
-          <div>
-            <h3 class="text-base font-bold text-slate-900 mb-3">수동 측정 판별 결과</h3>
-            <div id="manual-result-box" class="rounded-xl border p-4 bg-slate-50 border-slate-200"></div>
-          </div>
-          <div class="mt-4 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <span class="text-sm text-slate-500">클릭 즉시 데스크톱 기본 다운로드 폴더에 PDF가 저장됩니다.</span>
-            <button id="btn-manual-pdf" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">
-              <i data-lucide="file-down" class="w-4 h-4"></i>
-              <span>수동 측정 결과 PDF 저장</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 4: Simplified 3-Step Sequential Checklist & Document Review -->
-    <section id="view-checklist" class="tab-view hidden space-y-4">
-      <!-- Top 1-Line Summary Bar -->
-      <div class="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-sm space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
-          <div class="flex flex-wrap items-center gap-2 min-w-0">
-            <span id="checklist-summary-text" class="text-base font-bold text-slate-900">대상 현장: -</span>
-            <span class="text-slate-300 hidden sm:inline">|</span>
-            <span id="dday-summary-badge" class="px-2.5 py-0.5 rounded-full text-sm font-bold bg-blue-100 text-blue-800">검토 마감 D-14</span>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button id="btn-toggle-receipt-edit" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
-              <i data-lucide="calendar" class="w-4 h-4"></i>
-              <span>접수일 수정</span>
-            </button>
-            <button id="btn-generate-pdf-top" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">
-              <i data-lucide="file-down" class="w-4 h-4"></i>
-              <span>PDF 저장</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Compact Inline Receipt Date Editor (Hidden by default) -->
-        <div id="receipt-edit-row" class="hidden pt-2.5 border-t border-slate-200 flex flex-wrap items-center gap-3 text-sm">
-          <label for="dday-receipt-date" class="font-semibold text-slate-700">시공사 서류 접수일:</label>
-          <input id="dday-receipt-date" type="date" class="text-sm bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-          <span class="text-slate-600">검토 마감일(14일 이내): <strong id="dday-review-date" class="text-slate-900">-</strong></span>
-          <button id="btn-close-receipt-edit" type="button" class="ml-auto px-2.5 py-1 rounded-md text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200">닫기</button>
-        </div>
-      </div>
-
-      <!-- STEP 1: Contractor Document Review (Auto PDF vs Manual Check Toggle) -->
-      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
-          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-sm font-bold">1</span>
-            <span>1단계. 시공사 서류 검토</span>
-          </h2>
-          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-sm font-semibold">
-            <button id="btn-review-mode-auto" type="button" class="px-3 py-1.5 rounded-md bg-slate-900 text-white transition">자동 검토 (PDF 업로드)</button>
-            <button id="btn-review-mode-manual" type="button" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">직접 체크 검토</button>
-          </div>
-        </div>
-
-        <!-- Mode A: Auto PDF/TXT Review -->
-        <div id="panel-review-auto" class="space-y-3">
-          <p class="text-sm text-slate-600">
-            시공사가 제출한 안전성평가서(PDF 또는 TXT)를 올리면 브라우저에서 6대 안전대책 및 별지 서류 누락 여부를 자동 판별합니다.
-          </p>
-          <input id="doc-review-file" type="file" accept=".pdf,.txt,application/pdf,text/plain" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-slate-200 rounded-lg p-2" />
-
-          <div id="doc-review-result" class="hidden space-y-3 pt-3 border-t border-slate-200">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span id="doc-review-status-badge" class="px-3 py-1 rounded-full text-sm font-bold"></span>
-              <span id="doc-review-meta" class="text-sm text-slate-500"></span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                <div class="text-sm font-bold text-slate-900 mb-1.5">부족한 내용 (6대 안전대책)</div>
-                <ul id="doc-review-missing-safety" class="text-sm text-slate-700 space-y-1 list-disc list-inside"></ul>
-              </div>
-              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                <div class="text-sm font-bold text-slate-900 mb-1.5">추가 요구 서류 (별지 제1~9호)</div>
-                <ul id="doc-review-missing-forms" class="text-sm text-slate-700 space-y-1 list-disc list-inside"></ul>
-              </div>
-            </div>
-
-            <div class="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-sm font-bold text-indigo-950">K-에듀파인 공문용 보완 요청 복사 문구</span>
-                <button id="btn-copy-edufine" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">
-                  <i data-lucide="copy" class="w-4 h-4"></i>
-                  <span>공문 문구 복사</span>
+              <div class="pt-1 flex flex-wrap gap-2.5">
+                <button type="submit" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl text-base font-bold bg-[#0F2544] text-white hover:bg-slate-800 transition">
+                  <i data-lucide="calculator" class="w-4 h-4"></i>
+                  <span>즉시 대상 여부 판별하기</span>
+                </button>
+                <button id="btn-add-manual-site" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl text-base font-bold bg-blue-50 text-[#2563EB] border border-blue-200 hover:bg-blue-100 transition">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                  <span>모니터링 목록에 등록</span>
                 </button>
               </div>
-              <textarea id="doc-review-edufine-text" rows="4" readonly class="w-full text-sm bg-white border border-indigo-200 rounded-lg p-2.5 text-slate-800 leading-relaxed focus:outline-none"></textarea>
+            </form>
+          </div>
+
+          <div class="lg:col-span-6 bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+            <div>
+              <h3 class="text-lg font-bold text-slate-900 mb-3">수동 측정 판별 결과</h3>
+              <div id="manual-result-box" class="rounded-2xl border p-5 bg-slate-50 border-slate-200"></div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm text-slate-500">클릭 즉시 기본 다운로드 폴더에 PDF가 저장됩니다.</span>
+              <button id="btn-manual-pdf" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-sm font-bold bg-[#2563EB] text-white hover:bg-blue-700 transition">
+                <i data-lucide="file-down" class="w-4 h-4"></i>
+                <span>수동 측정 결과 PDF 저장</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Simplified 3-Step Sequential Checklist & Document Review -->
+      <section id="view-checklist" class="tab-view hidden space-y-4">
+        <!-- Top 1-Line Summary Bar -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 px-5 py-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+              <span id="checklist-summary-text" class="text-base font-bold text-slate-900">대상 현장: -</span>
+              <span class="text-slate-300 hidden sm:inline">|</span>
+              <span id="dday-summary-badge" class="px-3 py-1 rounded-full text-sm font-bold bg-blue-100 text-blue-800 tabular-nums">검토 마감 D-14</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="btn-toggle-receipt-edit" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-[#F2F5FA] hover:bg-slate-200/70 transition">
+                <i data-lucide="calendar" class="w-4 h-4"></i>
+                <span>접수일 수정</span>
+              </button>
+              <button id="btn-generate-pdf-top" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold bg-[#2563EB] text-white hover:bg-blue-700 shadow-xs transition">
+                <i data-lucide="file-down" class="w-4 h-4"></i>
+                <span>PDF 저장</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="receipt-edit-row" class="hidden pt-3 border-t border-slate-200/80 flex flex-wrap items-center gap-3 text-sm">
+            <label for="dday-receipt-date" class="font-semibold text-slate-700">시공사 서류 접수일:</label>
+            <input id="dday-receipt-date" type="date" class="text-sm tabular-nums bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <span class="text-slate-600">검토 마감일(14일 이내): <strong id="dday-review-date" class="text-slate-900 tabular-nums">-</strong></span>
+            <button id="btn-close-receipt-edit" type="button" class="ml-auto px-3 py-1 rounded-lg text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200">닫기</button>
+          </div>
+        </div>
+
+        <!-- STEP 1: Contractor Document Review (Auto PDF vs Manual Check Toggle) -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#2563EB] text-white text-sm font-bold tabular-nums">1</span>
+              <span>1단계. 시공사 서류 검토</span>
+            </h2>
+            <div class="inline-flex rounded-full border border-slate-200/80 bg-[#F2F5FA] p-1 text-sm font-semibold">
+              <button id="btn-review-mode-auto" type="button" class="px-3.5 py-1.5 rounded-full bg-[#0F2544] text-white transition">자동 검토 (PDF 업로드)</button>
+              <button id="btn-review-mode-manual" type="button" class="px-3.5 py-1.5 rounded-full text-slate-600 hover:text-slate-900 transition">직접 체크 검토</button>
+            </div>
+          </div>
+
+          <!-- Mode A: Auto PDF/TXT Review -->
+          <div id="panel-review-auto" class="space-y-3">
+            <p class="text-sm text-slate-600">
+              시공사가 제출한 안전성평가서(PDF 또는 TXT)를 올리면 브라우저에서 6대 안전대책 및 별지 서류 누락 여부를 자동 판별합니다.
+            </p>
+            <input id="doc-review-file" type="file" accept=".pdf,.txt,application/pdf,text/plain" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-[#2563EB] hover:file:bg-blue-100 border border-slate-200 rounded-2xl p-2" />
+
+            <div id="doc-review-result" class="hidden space-y-3 pt-3 border-t border-slate-200/80">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span id="doc-review-status-badge" class="px-3 py-1 rounded-full text-sm font-bold"></span>
+                <span id="doc-review-meta" class="text-sm text-slate-500 tabular-nums"></span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="rounded-2xl border border-slate-200/80 bg-[#F2F5FA] p-3.5">
+                  <div class="text-sm font-bold text-slate-900 mb-1.5">부족한 내용 (6대 안전대책)</div>
+                  <ul id="doc-review-missing-safety" class="text-sm text-slate-700 space-y-1 list-disc list-inside"></ul>
+                </div>
+                <div class="rounded-2xl border border-slate-200/80 bg-[#F2F5FA] p-3.5">
+                  <div class="text-sm font-bold text-slate-900 mb-1.5">추가 요구 서류 (별지 제1~9호)</div>
+                  <ul id="doc-review-missing-forms" class="text-sm text-slate-700 space-y-1 list-disc list-inside"></ul>
+                </div>
+              </div>
+
+              <div class="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-bold text-indigo-950">K-에듀파인 공문용 보완 요청 복사 문구</span>
+                  <button id="btn-copy-edufine" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold bg-[#2563EB] text-white hover:bg-blue-700 transition">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>공문 문구 복사</span>
+                  </button>
+                </div>
+                <textarea id="doc-review-edufine-text" rows="4" readonly class="w-full text-sm bg-white border border-indigo-200 rounded-xl p-3 text-slate-800 leading-relaxed focus:outline-none"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode B: Direct Manual Checklist Review -->
+          <div id="panel-review-manual" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div id="manual-doc-checklist-container" class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            <div id="manual-review-result-box" class="lg:col-span-5 rounded-2xl border p-4 space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- STEP 2: 6 Core Safety Measures Checklist -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#2563EB] text-white text-sm font-bold tabular-nums">2</span>
+              <span>2단계. 6대 안전대책 체크</span>
+              <span class="text-sm font-normal text-slate-500">(운영기준 제6조)</span>
+            </h2>
+            <div class="flex items-center gap-2.5">
+              <span id="checklist-progress-text" class="text-sm font-bold text-[#2563EB] tabular-nums">0/6 완료</span>
+              <button id="btn-copy-checklist" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-semibold bg-[#F2F5FA] text-slate-700 hover:bg-slate-200/70 transition">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+                <span>점검 현황 복사</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="checklist-items-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <!-- STEP 3: School Official Document Processing Order -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-3.5">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#2563EB] text-white text-sm font-bold tabular-nums">3</span>
+            <span>3단계. 학교 공문 처리 순서</span>
+          </h2>
+
+          <div class="space-y-2.5 text-base">
+            <div class="flex flex-wrap items-center gap-2.5 px-4 py-3 rounded-2xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-950">
+              <span class="px-3 py-0.5 rounded-full text-sm font-bold bg-emerald-600 text-white shrink-0">정상 시</span>
+              <span><strong>별지 제10호 통보</strong> (서류 접수 후 14일 이내 시공사에 검토 결과 통보)</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 px-4 py-3 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-amber-950">
+              <span class="px-3 py-0.5 rounded-full text-sm font-bold bg-amber-600 text-white shrink-0">보완 필요 시</span>
+              <span><strong>별지 제11호 보완 요청</strong> (시공사 3일 이내 보완 조치 계획서 제출 확인)</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 px-4 py-3 rounded-2xl bg-rose-50/80 border border-rose-200/80 text-rose-950">
+              <span class="px-3 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white shrink-0">미이행 시</span>
+              <span><strong>별지 제15호 지자체 안전 확보 요청</strong> (시공사 미이행 시 인허가 기관·지자체 제출)</span>
             </div>
           </div>
         </div>
 
-        <!-- Mode B: Direct Manual Checklist Review -->
-        <div id="panel-review-manual" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div id="manual-doc-checklist-container" class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-          <div id="manual-review-result-box" class="lg:col-span-5 rounded-xl border p-4 space-y-3"></div>
-        </div>
-      </div>
-
-      <!-- STEP 2: 6 Core Safety Measures Checklist -->
-      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-sm font-bold">2</span>
-            <span>2단계. 6대 안전대책 체크</span>
-            <span class="text-sm font-normal text-slate-500">(운영기준 제6조)</span>
-          </h2>
-          <div class="flex items-center gap-2.5">
-            <span id="checklist-progress-text" class="text-sm font-bold text-blue-700">0/6 완료</span>
-            <button id="btn-copy-checklist" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-              <i data-lucide="copy" class="w-4 h-4"></i>
-              <span>점검 현황 복사</span>
-            </button>
+        <!-- 1-Line Original Law & KOIES Reference Links -->
+        <div id="law-reference-bar" class="bg-white/80 rounded-2xl border border-slate-200/80 px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+          <span id="law-reference-text">「교육시설 안전성평가 운영 기준」 법령 및 별지서식 원문 확인</span>
+          <div class="flex items-center gap-4 font-semibold text-[#2563EB]">
+            <a href="https://www.law.go.kr/%ED%96%89%EC%A0%95%EA%B7%9C%EC%B9%99/%EA%B5%90%EC%9C%A1%EC%8B%9C%EC%84%A4%EC%95%88%EC%A0%84%EC%84%B1%ED%8F%89%EA%B0%80%EC%9A%B4%EC%98%81%EA%B8%B0%EC%A4%80" target="_blank" rel="noopener noreferrer" class="hover:underline">국가법령정보센터 원문 ↗</a>
+            <a href="https://www.koies.or.kr/00086" target="_blank" rel="noopener noreferrer" class="hover:underline">한국교육시설안전원 자료실 ↗</a>
           </div>
         </div>
+      </section>
 
-        <div id="checklist-items-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
-      </div>
+    </main>
+  </div>
 
-      <!-- STEP 3: School Official Document Processing Order (3 Concise Lines) -->
-      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
-        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 text-white text-sm font-bold">3</span>
-          <span>3단계. 학교 공문 처리 순서</span>
-        </h2>
-
-        <div class="space-y-2 text-base">
-          <div class="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950">
-            <span class="px-2.5 py-0.5 rounded-md text-sm font-bold bg-emerald-600 text-white shrink-0">정상 시</span>
-            <span><strong>별지 제10호 통보</strong> (서류 접수 후 14일 이내 시공사에 검토 결과 통보)</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-950">
-            <span class="px-2.5 py-0.5 rounded-md text-sm font-bold bg-amber-600 text-white shrink-0">보완 필요 시</span>
-            <span><strong>별지 제11호 보완 요청</strong> (시공사 3일 이내 보완 조치 계획서 제출 확인)</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-950">
-            <span class="px-2.5 py-0.5 rounded-md text-sm font-bold bg-rose-600 text-white shrink-0">미이행 시</span>
-            <span><strong>별지 제15호 지자체 안전 확보 요청</strong> (시공사 미이행 시 인허가 기관·지자체 제출)</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 1-Line Original Law & KOIES Reference Links -->
-      <div id="law-reference-bar" class="bg-slate-100 rounded-xl border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-        <span id="law-reference-text">「교육시설 안전성평가 운영 기준」 법령 및 별지서식 원문 확인</span>
-        <div class="flex items-center gap-4 font-semibold text-blue-700">
-          <a href="https://www.law.go.kr/%ED%96%89%EC%A0%95%EA%B7%9C%EC%B9%99/%EA%B5%90%EC%9C%A1%EC%8B%9C%EC%84%A4%EC%95%88%EC%A0%84%EC%84%B1%ED%8F%89%EA%B0%80%EC%9A%B4%EC%98%81%EA%B8%B0%EC%A4%80" target="_blank" rel="noopener noreferrer" class="hover:underline">국가법령정보센터 원문 ↗</a>
-          <a href="https://www.koies.or.kr/00086" target="_blank" rel="noopener noreferrer" class="hover:underline">한국교육시설안전원 자료실 ↗</a>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Add School Modal (Triggered by Map Click) -->
+  <!-- Add School Modal (Triggered by Map Click or Top Button) -->
   <div id="add-school-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-xl font-bold text-slate-900">지도 위치로 학교 추가</h3>
-        <button id="btn-close-add-school" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-200/80">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-xl font-bold text-slate-900">모니터링 학교 추가</h3>
+        <button id="btn-close-add-school" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <form id="add-school-form" class="space-y-3">
+      <form id="add-school-form" class="space-y-3.5">
         <input id="new-school-lat" type="hidden" />
         <input id="new-school-lng" type="hidden" />
-        <div class="rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-base text-blue-900">
+        <div class="rounded-2xl bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-sm text-blue-900">
           <span class="font-semibold">선택한 지도 위치:</span>
-          <span id="new-school-coords-label" class="font-mono">-</span>
+          <span id="new-school-coords-label" class="font-mono tabular-nums">-</span>
         </div>
         <div>
-          <label for="new-school-name" class="block text-base font-semibold text-slate-700 mb-1">학교명 <span class="text-rose-500">*</span></label>
-          <input id="new-school-name" type="text" required placeholder="예: 청연중학교" class="w-full text-lg border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <label for="new-school-name" class="block text-sm font-semibold text-slate-700 mb-1">학교명 <span class="text-rose-500">*</span></label>
+          <input id="new-school-name" type="text" required placeholder="예: 청연중학교" class="w-full text-base border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <div>
-          <label for="new-school-address" class="block text-base font-semibold text-slate-700 mb-1">학교 주소 (도로명 주소 입력 · 지도 클릭 시 자동 입력)</label>
-          <input id="new-school-address" type="text" placeholder="예: 경기도 화성시 비봉면 새비봉남로 14" class="w-full text-lg border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <label for="new-school-address" class="block text-sm font-semibold text-slate-700 mb-1">학교 주소 (도로명 주소 입력 · 지도 클릭 시 자동 입력)</label>
+          <input id="new-school-address" type="text" placeholder="예: 경기도 화성시 비봉면 새비봉남로 14" class="w-full text-base border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
-        <p class="text-base text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-          ※ 추가한 학교는 현재 브라우저에 임시 저장됩니다. (매일 새벽 자동 확인 대상에 영구 등록하려면 <code>schools_config.json</code>에 추가하세요.)
+        <p class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5">
+          ※ 추가한 학교는 현재 브라우저에 임시 저장됩니다. (자동 확인 대상에 영구 등록하려면 <code>schools_config.json</code>에 추가하세요.)
         </p>
         <div class="flex justify-end gap-2 pt-2">
-          <button id="btn-cancel-add-school" type="button" class="px-4 py-2 rounded-lg text-base font-medium text-slate-700 bg-slate-100 hover:bg-slate-200">취소</button>
-          <button type="submit" class="px-4 py-2 rounded-lg text-base font-semibold text-white bg-blue-600 hover:bg-blue-700">저장하고 지도 이동</button>
+          <button id="btn-cancel-add-school" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200">취소</button>
+          <button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-[#2563EB] hover:bg-blue-700">저장하고 지도 이동</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Cadastral Info & Admin Key Modal (Replaces browser prompt) -->
+  <!-- Cadastral Info & Admin Key Modal -->
   <div id="cadastral-info-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-200/80 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-xl font-bold text-slate-900">지적공부(연속지적도) 안내</h3>
-        <button id="btn-close-cadastral-modal" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+        <button id="btn-close-cadastral-modal" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div class="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-1.5">
+      <div class="rounded-2xl bg-blue-50 border border-blue-200 p-4 space-y-1.5">
         <p class="text-base font-bold text-blue-950">현재 지적공부(연속지적도) 연동 준비 중입니다.</p>
         <p class="text-sm text-blue-900 leading-relaxed">
           브이월드(V-World) 지적공부 인증키 연동이 완료되면 실제 지도 위에 필지 경계선(연속지적도)이 바로 표시됩니다.
         </p>
       </div>
-      <details class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <details class="rounded-2xl border border-slate-200 bg-[#F2F5FA] p-3.5">
         <summary class="text-sm font-semibold text-slate-700 cursor-pointer select-none">관리자 설정 (브이월드 인증키 직접 등록)</summary>
         <form id="cadastral-key-form" class="mt-3 space-y-2.5">
-          <input id="admin-vworld-key-input" type="text" placeholder="발급받은 브이월드 인증키 입력" class="w-full text-sm bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <input id="admin-vworld-key-input" type="text" placeholder="발급받은 브이월드 인증키 입력" class="w-full text-sm bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           <div class="flex justify-end">
-            <button type="submit" class="px-3.5 py-2 rounded-lg text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition">키 저장 후 연속지적도 켜기</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-sm font-bold bg-[#2563EB] text-white hover:bg-blue-700 transition">키 저장 후 연속지적도 켜기</button>
           </div>
         </form>
       </details>
       <div class="flex justify-end">
-        <button id="btn-ok-cadastral-modal" type="button" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">확인</button>
+        <button id="btn-ok-cadastral-modal" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">확인</button>
       </div>
     </div>
   </div>
@@ -607,9 +673,9 @@
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
 
-    // --- Fallback Initial Dataset (Loaded only if ./data.json is unavailable) ---
+    // --- Fallback Initial Dataset ---
     const INITIAL_DATA = {
-      lastSync: "2026-11-30 03:00 KST",
+      lastSync: "2026-12-01 03:00 KST",
       schools: [
         {
           id: "school-1",
@@ -623,53 +689,10 @@
             [37.20043, 127.07196],
             [37.20036, 127.07100]
           ],
-          sites: [
-            {
-              id: "site-a1",
-              name: "동탄역 인근 주상복합 신축공사",
-              address: "화성시 반송동 92-1 (학교 담장 인접)",
-              type: "신축공사",
-              status: "착공신고 완료",
-              contractor: "(주)동탄종합건설",
-              siteManager: "김철수 현장소장",
-              contact: "031-8015-2401",
-              period: "2026.11.01 ~ 2028.05.31",
-              distanceM: 3.2,
-              heightM: 38.5,
-              floors: "지상 12층 / 지하 3층",
-              excavationM: 11.0,
-              lat: 37.20072,
-              lon: 127.07218,
-              boundaryLatLng: [
-                [37.20095, 127.07192],
-                [37.20097, 127.07244],
-                [37.20050, 127.07248],
-                [37.20048, 127.07196]
-              ],
-              closestLine: [[37.20072, 127.07190], [37.20072, 127.07194]],
-              detectedAt: "2026-11-30 03:00",
-              channel: "이메일 자동 알림 발송완료",
-              read: false
-            }
-          ]
+          sites: []
         }
       ],
-      updateSources: [
-        {
-          id: "src-1",
-          org: "법제처 국가법령정보센터",
-          title: "교육시설 안전성평가 운영 기준",
-          lastChecked: "2026-11-30 03:00",
-          status: "최신 일치"
-        },
-        {
-          id: "src-2",
-          org: "한국교육시설안전원 (KOIES)",
-          title: "교육시설 안전성평가 안내서 및 별지서식(1~15호)",
-          lastChecked: "2026-11-30 03:00",
-          status: "최신 일치"
-        }
-      ]
+      updateSources: []
     };
 
     const CHECKLIST_TEMPLATE = [
@@ -694,14 +717,14 @@
       { id: "sdoc-11", formNo: "별지 제11호", title: "안전성 보완 요청서", note: "보완이 필요할 때 별지 제10호와 함께 통보" },
       { id: "sdoc-15", formNo: "별지 제15호", title: "안전 확보 요청서", note: "시공사가 보완 조치를 이행하지 않을 때 인허가 기관·지자체에 제출" },
       { id: "sdoc-feasibility", formNo: "타당성 검토 의뢰", title: "한국교육시설안전원 타당성 검토 요청", note: "전문 검토 필요 시 안전원에 타당성 검토 의뢰" },
-      { id: "sdoc-followup", formNo: "보완 접수 확인", title: "시공사 보완 조치 계획서·결과서 수령 및 이행 확인", note: "시공사가 낸 별지 제13호(보완 조치 계획서·3일 이내) 및 제14호(보완 조치 결과서) 수령·이행 확인" }
+      { id: "sdoc-followup", formNo: "보완 접수 확인", title: "시공사 보완 조치 계획서·결과서 수령 및 이행 확인", note: "별지 제13호(3일 이내) 및 제14호 수령·이행 확인" }
     ];
 
     const CONTRACTOR_DOCS_TEMPLATE = [
-      { id: "cdoc-1", formNo: "별지 제1호~제4호", title: "안전성평가 결과보고서, 세부항목별 평가서, 계획 및 현황 분석서, 공사개요서", note: "도면·공정표 포함 (착공 전 평가 완료 후 14일 이내 제출)", keywords: ["결과보고서", "세부항목별 평가서", "현황 분석서", "공사개요서", "별지 제1호", "별지 제2호", "별지 제3호", "별지 제4호"] },
-      { id: "cdoc-2", formNo: "별지 제5호~제6호", title: "지하 매설물 및 굴착공사 분석서(굴착 시), 해체공사 영향 조사서(해체 시)", note: "지하 굴착 또는 건축물 해체 공사가 포함된 경우 필수 제출", keywords: ["지하 매설물", "굴착공사", "해체공사", "영향 조사서", "별지 제5호", "별지 제6호"] },
-      { id: "cdoc-3", formNo: "별지 제7호~제9호", title: "가설공사 안전관리 계획서, 화재 안전 및 비상조치 계획서, 통학로 안전 계획서", note: "가시설·화재·비상조치 및 학생 통학로 안전 대책 포함", keywords: ["가설공사", "화재 안전", "비상조치", "통학로 안전", "별지 제7호", "별지 제8호", "별지 제9호"] },
-      { id: "cdoc-4", formNo: "별지 제12호~제14호", title: "(해당 시) 재검토 요청 사유서(7일 이내), 보완 조치 계획서(3일 이내)·결과서", note: "검토 결과 이의(재검토) 또는 보완 요청을 받은 경우 기한 내 제출", keywords: ["재검토", "보완 조치 계획서", "보완 조치 결과서", "별지 제12호", "별지 제13호", "별지 제14호"], optional: true }
+      { id: "cdoc-1", formNo: "별지 제1호~제4호", title: "안전성평가 결과보고서, 세부항목별 평가서, 계획 및 현황 분석서, 공사개요서", keywords: ["결과보고서", "세부항목별 평가서", "현황 분석서", "공사개요서", "별지 제1호", "별지 제2호", "별지 제3호", "별지 제4호"] },
+      { id: "cdoc-2", formNo: "별지 제5호~제6호", title: "지하 매설물 및 굴착공사 분석서(굴착 시), 해체공사 영향 조사서(해체 시)", keywords: ["지하 매설물", "굴착공사", "해체공사", "영향 조사서", "별지 제5호", "별지 제6호"] },
+      { id: "cdoc-3", formNo: "별지 제7호~제9호", title: "가설공사 안전관리 계획서, 화재 안전 및 비상조치 계획서, 통학로 안전 계획서", keywords: ["가설공사", "화재 안전", "비상조치", "통학로 안전", "별지 제7호", "별지 제8호", "별지 제9호"] },
+      { id: "cdoc-4", formNo: "별지 제12호~제14호", title: "(해당 시) 재검토 요청 사유서(7일 이내), 보완 조치 계획서(3일 이내)·결과서", keywords: ["재검토", "보완 조치 계획서", "보완 조치 결과서", "별지 제12호", "별지 제13호", "별지 제14호"], optional: true }
     ];
 
     // --- App State ---
@@ -712,17 +735,21 @@
     let alertFilter = "all";
     let weatherAlertActive = false;
     let weeklyDigestEnabled = true;
+    let schoolSearchQuery = "";
 
     let checkedItems = {};
     let docPrepared = {};
+    let favSchoolIds = [];
     try {
       const savedChk = localStorage.getItem("edusafe_chk_v1");
       if (savedChk) checkedItems = JSON.parse(savedChk);
       const savedDoc = localStorage.getItem("edusafe_doc_v1");
       if (savedDoc) docPrepared = JSON.parse(savedDoc);
+      const savedFav = localStorage.getItem("edusafe_fav_schools_v1");
+      if (savedFav) favSchoolIds = JSON.parse(savedFav);
     } catch (e) {}
 
-    // --- Legal Judgment Logic (Includes exact 1.5 * excavationM + 4.0m) ---
+    // --- Legal Judgment Logic ---
     function evaluateSite(site) {
       const dist = Number(site.distanceM) || 0;
       const height = Number(site.heightM) || 0;
@@ -790,15 +817,26 @@
     function showToast(message, type = "info") {
       const container = document.getElementById("toast-container");
       const el = document.createElement("div");
-      const bg = type === "success" ? "bg-emerald-700" : type === "warning" ? "bg-rose-700" : "bg-slate-900";
-      el.className = `${bg} text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg pointer-events-auto flex items-center justify-between gap-3 transition`;
+      const bg = type === "success" ? "bg-emerald-700" : type === "warning" ? "bg-rose-700" : "bg-[#0F2544]";
+      el.className = `${bg} text-white text-sm font-medium px-4 py-3 rounded-2xl shadow-lg pointer-events-auto flex items-center justify-between gap-3 transition`;
       el.innerHTML = `<span>${message}</span>`;
       container.appendChild(el);
       setTimeout(() => el.remove(), 3200);
     }
 
+    // --- Mobile Sidebar Drawer ---
+    function openMobileSidebar() {
+      document.getElementById("app-sidebar").classList.remove("-translate-x-full");
+      document.getElementById("sidebar-backdrop").classList.remove("hidden");
+    }
+    function closeMobileSidebar() {
+      document.getElementById("app-sidebar").classList.add("-translate-x-full");
+      document.getElementById("sidebar-backdrop").classList.add("hidden");
+      setTimeout(() => leafletMap && leafletMap.invalidateSize(), 220);
+    }
+
     // --- Leaflet Real Map ---
-    const DEFAULT_VWORLD_KEY = ""; // 관리자가 브이월드 인증키를 직접 입력하면 방문자도 바로 연속지적도를 볼 수 있습니다.
+    const DEFAULT_VWORLD_KEY = "";
     const VWORLD_KEY_STORAGE = "edusafe_vworld_key_v1";
     let leafletMap = null;
     let streetLayer = null;
@@ -826,10 +864,10 @@
       if (!btn) return;
       const hasKey = !!getVWorldKey();
       if (cadastralActive && hasKey) {
-        btn.className = "px-2.5 py-1 rounded-md bg-blue-600 text-white transition";
+        btn.className = "px-3.5 py-1.5 rounded-full bg-[#2563EB] text-white transition";
         btn.title = "지적공부(연속지적도) 표시 중 — 클릭하면 끕니다";
       } else {
-        btn.className = "px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition";
+        btn.className = "px-3.5 py-1.5 rounded-full text-slate-700 hover:bg-slate-100 transition";
         btn.title = hasKey
           ? "클릭하면 브이월드 연속지적도(필지 경계선)를 겹쳐 표시합니다"
           : "현재 지적공부(연속지적도) 연동 준비 중입니다";
@@ -1007,13 +1045,13 @@
       if (type === "satellite") {
         if (leafletMap.hasLayer(streetLayer)) leafletMap.removeLayer(streetLayer);
         if (!leafletMap.hasLayer(satelliteLayer)) satelliteLayer.addTo(leafletMap);
-        document.getElementById("btn-map-satellite").className = "px-2.5 py-1 rounded-md bg-slate-900 text-white transition";
-        document.getElementById("btn-map-street").className = "px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition";
+        document.getElementById("btn-map-satellite").className = "px-3.5 py-1.5 rounded-full bg-[#0F2544] text-white transition";
+        document.getElementById("btn-map-street").className = "px-3.5 py-1.5 rounded-full text-slate-700 hover:bg-slate-100 transition";
       } else {
         if (leafletMap.hasLayer(satelliteLayer)) leafletMap.removeLayer(satelliteLayer);
         if (!leafletMap.hasLayer(streetLayer)) streetLayer.addTo(leafletMap);
-        document.getElementById("btn-map-street").className = "px-2.5 py-1 rounded-md bg-slate-900 text-white transition";
-        document.getElementById("btn-map-satellite").className = "px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition";
+        document.getElementById("btn-map-street").className = "px-3.5 py-1.5 rounded-full bg-[#0F2544] text-white transition";
+        document.getElementById("btn-map-satellite").className = "px-3.5 py-1.5 rounded-full text-slate-700 hover:bg-slate-100 transition";
       }
     }
 
@@ -1032,11 +1070,10 @@
       const school = getCurrentSchool();
       const [sLat, sLon] = getSchoolLatLng(school);
 
-      // 4m, 50m, 150m actual meter circles around school
       [
-        { r: 150, color: "#64748b", dash: "6 6", label: "150m 참고 감시" },
-        { r: 50, color: "#ea580c", dash: "5 5", label: "50m 영향범위" },
-        { r: 4, color: "#e11d48", dash: "3 3", label: "4m 절대기준" }
+        { r: 150, color: "#64748b", dash: "6 6" },
+        { r: 50, color: "#ea580c", dash: "5 5" },
+        { r: 4, color: "#e11d48", dash: "3 3" }
       ].forEach(c => {
         L.circle([sLat, sLon], {
           radius: c.r,
@@ -1048,19 +1085,17 @@
         }).addTo(overlayGroup);
       });
 
-      // School boundary (Blue)
       const schoolPolyCoords = (school.boundaryLatLng && school.boundaryLatLng.length >= 3)
         ? school.boundaryLatLng
         : buildDefaultSchoolBoundary(sLat, sLon);
 
       L.polygon(schoolPolyCoords, {
-        color: "#2563eb",
+        color: "#2563EB",
         weight: 2.5,
         fillColor: "#3b82f6",
         fillOpacity: 0.22
       }).bindTooltip(`<strong>${school.name}</strong><br/>학교 담장(부지 경계)`, { sticky: true }).addTo(overlayGroup);
 
-      // Construction Sites
       (school.sites || []).forEach(site => {
         const res = evaluateSite(site);
         const isSelected = site.id === selectedSiteId;
@@ -1072,7 +1107,7 @@
           : [[siteLat + 0.00018, siteLon - 0.00022], [siteLat + 0.00018, siteLon + 0.00022], [siteLat - 0.00018, siteLon + 0.00022], [siteLat - 0.00018, siteLon - 0.00022]];
 
         const poly = L.polygon(coords, {
-          color: isSelected ? "#0f172a" : color,
+          color: isSelected ? "#0F2544" : color,
           weight: isSelected ? 3.5 : 2,
           fillColor: color,
           fillOpacity: isSelected ? 0.42 : 0.28
@@ -1086,13 +1121,12 @@
           showToast(`'${site.name}' 상세 정보를 확인합니다.`);
         });
 
-        // Shortest distance line for selected site
         if (isSelected) {
           const lineCoords = (site.closestLine && site.closestLine.length === 2)
             ? site.closestLine
             : [[sLat, sLon], [siteLat, siteLon]];
           L.polyline(lineCoords, {
-            color: "#0f172a",
+            color: "#0F2544",
             weight: 2.5,
             dashArray: "5 5"
           }).addTo(overlayGroup);
@@ -1104,8 +1138,8 @@
             icon: L.divIcon({
               className: "",
               html: `<div class="dist-badge-icon">${Number(site.distanceM).toFixed(1)}m</div>`,
-              iconSize: [68, 26],
-              iconAnchor: [34, 13]
+              iconSize: [72, 28],
+              iconAnchor: [36, 14]
             })
           }).addTo(overlayGroup);
         }
@@ -1115,7 +1149,7 @@
         needsMapRecenter = false;
         leafletMap.flyTo([sLat, sLon], 17, { animate: true, duration: 0.65 });
       }
-      setTimeout(() => leafletMap.invalidateSize(), 60);
+      setTimeout(() => leafletMap.invalidateSize(), 80);
     }
 
     // --- Render Functions ---
@@ -1127,14 +1161,14 @@
       const btn = document.getElementById("btn-todo-action");
 
       if (targets.length > 0) {
-        banner.className = "rounded-xl border px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 bg-rose-50 border-rose-200";
+        banner.className = "rounded-2xl border px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2 bg-rose-50 border-rose-200/90";
         const first = targets[0];
         const extra = targets.length > 1 ? ` 외 ${targets.length - 1}건` : "";
         textEl.className = "text-sm sm:text-base font-semibold text-rose-950 truncate";
         textEl.textContent = `[${school.name}] 평가 대상 ${targets.length}건 점검 필요 — '${first.name}' (${Number(first.distanceM).toFixed(1)}m)${extra}`;
         btn.classList.remove("hidden");
       } else {
-        banner.className = "rounded-xl border px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border-emerald-200";
+        banner.className = "rounded-2xl border px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border-emerald-200/90";
         textEl.className = "text-sm sm:text-base font-semibold text-emerald-900 truncate";
         textEl.textContent = `[${school.name}] 오늘 당장 처리할 안전성평가 대상 공사가 없습니다. (안심 상태)`;
         btn.classList.add("hidden");
@@ -1143,7 +1177,23 @@
 
     function renderSchoolSelect() {
       const select = document.getElementById("school-select");
-      select.innerHTML = appData.schools.map(s => `<option value="${s.id}" ${s.id === currentSchoolId ? "selected" : ""}>${s.name}</option>`).join("");
+      const q = schoolSearchQuery.trim().toLowerCase();
+      const sorted = [...appData.schools].sort((a, b) => {
+        const fa = favSchoolIds.includes(a.id) ? 0 : 1;
+        const fb = favSchoolIds.includes(b.id) ? 0 : 1;
+        return fa - fb;
+      });
+      const filtered = q
+        ? sorted.filter(s => s.name.toLowerCase().includes(q) || (s.address || "").toLowerCase().includes(q) || s.id === currentSchoolId)
+        : sorted;
+
+      select.innerHTML = filtered.map(s => {
+        const star = favSchoolIds.includes(s.id) ? "★ " : "";
+        return `<option value="${s.id}" ${s.id === currentSchoolId ? "selected" : ""}>${star}${s.name}</option>`;
+      }).join("");
+
+      const isFav = favSchoolIds.includes(currentSchoolId);
+      document.getElementById("fav-star-icon").textContent = isFav ? "★" : "☆";
     }
 
     function renderKPIs() {
@@ -1181,19 +1231,19 @@
       container.innerHTML = school.sites.map(site => {
         const res = evaluateSite(site);
         const isSelected = site.id === selectedSiteId;
-        const borderCls = isSelected ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900" : "border-slate-200 hover:bg-slate-50";
+        const borderCls = isSelected ? "border-[#0F2544] bg-[#F2F5FA] ring-1 ring-[#0F2544]" : "border-slate-200/80 hover:bg-slate-50";
         const pillCls = res.isTarget ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800";
         return `
-          <button type="button" data-site-id="${site.id}" class="site-item-btn w-full text-left p-3 rounded-lg border ${borderCls} transition flex items-center justify-between gap-2">
+          <button type="button" data-site-id="${site.id}" class="site-item-btn w-full text-left p-3.5 rounded-2xl border ${borderCls} transition flex items-center justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 mb-0.5">
-                <span class="px-1.5 py-0.5 rounded text-sm font-bold ${pillCls}">${res.isTarget ? "평가 대상" : "참고"}</span>
-                <span class="text-sm font-bold text-slate-900 truncate">${site.name}</span>
+                <span class="px-2 py-0.5 rounded-full text-sm font-bold ${pillCls}">${res.isTarget ? "평가 대상" : "참고"}</span>
+                <span class="text-base font-bold text-slate-900 truncate">${site.name}</span>
               </div>
               <div class="text-sm text-slate-500 truncate">${site.address} · ${site.contractor || "시공사 미확인"}</div>
             </div>
             <div class="text-right shrink-0">
-              <div class="text-sm font-bold text-slate-900">${Number(site.distanceM).toFixed(1)}m</div>
+              <div class="text-base font-extrabold text-[#0F2544] tabular-nums">${Number(site.distanceM).toFixed(1)}m</div>
               <div class="text-sm text-slate-400">${site.type}</div>
             </div>
           </button>
@@ -1213,7 +1263,7 @@
       if (!site) {
         const badgeEl = document.getElementById("detail-badge");
         badgeEl.textContent = "대기 중";
-        badgeEl.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-semibold mb-1.5 bg-slate-100 text-slate-600";
+        badgeEl.className = "inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2 bg-slate-100 text-slate-600";
         document.getElementById("detail-title").textContent = "감지된 주변 공사가 없습니다";
         document.getElementById("detail-address").textContent = "수동 측정 판별 탭에서 직접 현장을 등록할 수 있습니다.";
         document.getElementById("detail-distance").textContent = "-";
@@ -1226,7 +1276,7 @@
         document.getElementById("detail-period").textContent = "-";
         const reasonBox = document.getElementById("detail-reason-box");
         reasonBox.textContent = "현재 선택된 학교 주변 150m 이내에 등록된 공사가 없습니다.";
-        reasonBox.className = "rounded-lg p-3 text-sm leading-relaxed mb-3 border bg-slate-50 border-slate-200 text-slate-700";
+        reasonBox.className = "rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border bg-slate-50 border-slate-200 text-slate-700";
         return;
       }
 
@@ -1234,8 +1284,8 @@
       const badgeEl = document.getElementById("detail-badge");
       badgeEl.textContent = res.badgeText;
       badgeEl.className = res.isTarget
-        ? "inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-semibold mb-1.5 bg-rose-100 text-rose-700"
-        : "inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-semibold mb-1.5 bg-amber-100 text-amber-800";
+        ? "inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2 bg-rose-100 text-rose-700"
+        : "inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2 bg-amber-100 text-amber-800";
 
       document.getElementById("detail-title").textContent = site.name;
       document.getElementById("detail-address").textContent = site.address || "-";
@@ -1252,8 +1302,8 @@
       const reasonBox = document.getElementById("detail-reason-box");
       reasonBox.textContent = res.reason;
       reasonBox.className = res.isTarget
-        ? "rounded-lg p-3 text-sm leading-relaxed mb-3 border bg-rose-50 border-rose-200 text-rose-900"
-        : "rounded-lg p-3 text-sm leading-relaxed mb-3 border bg-amber-50 border-amber-200 text-amber-900";
+        ? "rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border bg-rose-50 border-rose-200 text-rose-900"
+        : "rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border bg-amber-50 border-amber-200 text-amber-900";
     }
 
     function renderWeatherBanner() {
@@ -1261,10 +1311,10 @@
       const banner = document.getElementById("weather-banner");
       if (weatherAlertActive) {
         banner.classList.remove("hidden");
-        btn.innerHTML = `<i data-lucide="cloud-lightning" class="w-4 h-4 text-rose-600"></i><span class="hidden md:inline text-rose-700 font-bold">기상: 특보 발령</span>`;
+        btn.innerHTML = `<i data-lucide="cloud-lightning" class="w-4 h-4 text-rose-600"></i><span class="text-rose-700 font-bold">기상: 특보</span>`;
       } else {
         banner.classList.add("hidden");
-        btn.innerHTML = `<i data-lucide="cloud-sun" class="w-4 h-4 text-sky-600"></i><span class="hidden md:inline">기상: 정상</span>`;
+        btn.innerHTML = `<i data-lucide="cloud-sun" class="w-4 h-4 text-sky-600"></i><span>기상: 정상</span>`;
       }
     }
 
@@ -1297,13 +1347,13 @@
       let html = "";
       if (weatherAlertActive) {
         html += `
-          <div class="p-4 rounded-xl border border-rose-300 bg-rose-50 flex items-start gap-3">
-            <div class="p-2 rounded-lg bg-rose-600 text-white shrink-0 mt-0.5">
+          <div class="p-4 rounded-2xl border border-rose-300 bg-rose-50 flex items-start gap-3">
+            <div class="p-2 rounded-xl bg-rose-600 text-white shrink-0 mt-0.5">
               <i data-lucide="cloud-lightning" class="w-5 h-5"></i>
             </div>
             <div>
               <div class="text-sm font-bold text-rose-700 mb-0.5">[기상특보 연계 긴급 알림] 강풍·호우 주의보 발령</div>
-              <p class="text-sm sm:text-base text-slate-800">평가 대상 공사 현장의 외부 비계·크레인·굴착 작업 중지 및 배수·방호 상태를 즉시 확인해 주세요.</p>
+              <p class="text-base text-slate-800">평가 대상 공사 현장의 외부 비계·크레인·굴착 작업 중지 및 배수·방호 상태를 즉시 확인해 주세요.</p>
             </div>
           </div>
         `;
@@ -1317,28 +1367,28 @@
         const iconName = res.isTarget ? "alert-octagon" : "info";
         const msg = res.isTarget
           ? `[평가 대상 알림] ${school.name} 담장(부지 경계)에서 ${dist.toFixed(1)}m 거리에 '${site.name}'가 감지되었습니다. 착공 전 안전성평가 및 6대 안전대책 점검이 필요합니다.`
-          : `[주변 공사 참고 알림] ${school.name} 주변(${dist.toFixed(1)}m)에 '${site.name}'가 진행/예정 중입니다. 법적 평가 대상은 아니나 통학로 및 소음·분진 관리에 참고하세요.`;
+          : `[주변 공사 참고 알림] ${school.name} 주변(${dist.toFixed(1)}m)에 '${site.name}'가 진행/예정 중입니다. 통학로 및 소음·분진 관리에 참고하세요.`;
 
         return `
-          <div class="p-4 rounded-xl border ${cardBorder} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="p-4 rounded-2xl border ${cardBorder} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-start gap-3">
-              <div class="p-2 rounded-lg ${iconBg} shrink-0 mt-0.5">
+              <div class="p-2 rounded-xl ${iconBg} shrink-0 mt-0.5">
                 <i data-lucide="${iconName}" class="w-5 h-5"></i>
               </div>
               <div>
                 <div class="flex flex-wrap items-center gap-2 mb-1">
                   <span class="text-sm font-bold ${res.isTarget ? "text-rose-700" : "text-amber-800"}">${res.badgeText}</span>
-                  <span class="text-sm text-slate-500">${site.detectedAt} · ${site.channel}</span>
-                  ${!site.read ? `<span class="px-1.5 py-0.5 text-sm font-bold bg-blue-600 text-white rounded">NEW</span>` : ""}
+                  <span class="text-sm text-slate-500 tabular-nums">${site.detectedAt} · ${site.channel}</span>
+                  ${!site.read ? `<span class="px-2 py-0.5 text-sm font-bold bg-[#2563EB] text-white rounded-full">NEW</span>` : ""}
                 </div>
-                <p class="text-sm sm:text-base text-slate-800 leading-relaxed">${msg}</p>
+                <p class="text-base text-slate-800 leading-relaxed">${msg}</p>
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-              <button type="button" data-read-id="${site.id}" class="btn-mark-read px-2.5 py-1.5 rounded-lg text-sm font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
+              <button type="button" data-read-id="${site.id}" class="btn-mark-read px-3 py-1.5 rounded-xl text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
                 ${site.read ? "확인됨" : "읽음 처리"}
               </button>
-              <button type="button" data-inspect-id="${site.id}" class="btn-inspect-alert px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800">
+              <button type="button" data-inspect-id="${site.id}" class="btn-inspect-alert px-3.5 py-1.5 rounded-xl text-sm font-bold bg-[#0F2544] text-white hover:bg-slate-800">
                 ${res.isTarget ? "점검표 보기" : "지도 확인"}
               </button>
             </div>
@@ -1348,16 +1398,16 @@
 
       if (digestList.length > 0) {
         html += `
-          <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/50">
+          <div class="p-4 rounded-2xl border border-amber-200 bg-amber-50/50">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-full text-sm font-bold bg-amber-100 text-amber-800">주 1회 요약 묶음</span>
+                <span class="px-2.5 py-0.5 rounded-full text-sm font-bold bg-amber-100 text-amber-800">주 1회 요약 묶음</span>
                 <span class="text-sm font-bold text-slate-900">50m 초과 비대상 주변 공사 (${digestList.length}건)</span>
               </div>
               <span class="text-sm text-slate-500">알림 피로도 방지를 위해 매주 월요일 08:00 일괄 발송</span>
             </div>
             <ul class="space-y-1.5 text-sm text-slate-700">
-              ${digestList.map(d => `<li class="flex items-center justify-between bg-white/80 px-3 py-2 rounded-lg border border-amber-100"><span><strong>${d.name}</strong> (${d.type}) — 통학로·소음 참고</span><span class="font-semibold text-amber-800">${Number(d.distanceM).toFixed(1)}m</span></li>`).join("")}
+              ${digestList.map(d => `<li class="flex items-center justify-between bg-white/90 px-3.5 py-2.5 rounded-xl border border-amber-100"><span><strong>${d.name}</strong> (${d.type}) — 통학로·소음 참고</span><span class="font-bold text-amber-800 tabular-nums">${Number(d.distanceM).toFixed(1)}m</span></li>`).join("")}
             </ul>
           </div>
         `;
@@ -1393,13 +1443,13 @@
       if (mode === "manual") {
         panelAuto.classList.add("hidden");
         panelManual.classList.remove("hidden");
-        btnManual.className = "px-3 py-1.5 rounded-md bg-slate-900 text-white transition";
-        btnAuto.className = "px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition";
+        btnManual.className = "px-3.5 py-1.5 rounded-full bg-[#0F2544] text-white transition";
+        btnAuto.className = "px-3.5 py-1.5 rounded-full text-slate-600 hover:text-slate-900 transition";
       } else {
         panelManual.classList.add("hidden");
         panelAuto.classList.remove("hidden");
-        btnAuto.className = "px-3 py-1.5 rounded-md bg-slate-900 text-white transition";
-        btnManual.className = "px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition";
+        btnAuto.className = "px-3.5 py-1.5 rounded-full bg-[#0F2544] text-white transition";
+        btnManual.className = "px-3.5 py-1.5 rounded-full text-slate-600 hover:text-slate-900 transition";
       }
     }
 
@@ -1416,16 +1466,15 @@
 
       const siteKeyPrefix = site ? site.id : school.id;
 
-      // Step 1-B: Direct Manual Checklist Review
       const manualContainer = document.getElementById("manual-doc-checklist-container");
       manualContainer.innerHTML = MANUAL_REVIEW_DOCS.map(doc => {
         const key = `${siteKeyPrefix}_${doc.id}`;
         const isChecked = !!docPrepared[key];
         return `
-          <label class="flex items-center gap-2.5 p-3 rounded-lg border ${isChecked ? "border-emerald-300 bg-emerald-50/50" : "border-slate-200 hover:bg-slate-50"} cursor-pointer transition">
-            <input type="checkbox" data-mdoc-key="${key}" class="mdoc-box w-4 h-4 accent-blue-600 rounded cursor-pointer shrink-0" ${isChecked ? "checked" : ""} />
+          <label class="flex items-center gap-2.5 p-3.5 rounded-2xl border ${isChecked ? "border-emerald-300 bg-emerald-50/50" : "border-slate-200 hover:bg-slate-50"} cursor-pointer transition">
+            <input type="checkbox" data-mdoc-key="${key}" class="mdoc-box w-4 h-4 accent-[#2563EB] rounded cursor-pointer shrink-0" ${isChecked ? "checked" : ""} />
             <span class="text-sm font-semibold ${isChecked ? "text-emerald-900" : "text-slate-800"}">
-              <span class="text-blue-700 mr-1">${doc.formNo}</span>${doc.title}
+              <span class="text-[#2563EB] mr-1">${doc.formNo}</span>${doc.title}
             </span>
           </label>
         `;
@@ -1444,7 +1493,7 @@
       const siteName = site ? site.name : "인접 건설공사 현장";
 
       if (missingRequired.length === 0) {
-        resultBox.className = "lg:col-span-5 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2.5";
+        resultBox.className = "lg:col-span-5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2.5";
         resultBox.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <span class="px-3 py-1 rounded-full text-sm font-bold bg-emerald-600 text-white">통과 (적합)</span>
@@ -1456,11 +1505,11 @@
         const missingListText = missingRequired.map(d => `${d.formNo} ${d.title}`).join(", ");
         const edufineMsg = `1. 관련: 「교육시설 등의 안전 및 유지관리 등에 관한 법률」 및 교육시설 안전성평가 운영 기준\n2. 귀 사에서 제출한 '${school.name}' 인근 '${siteName}' 안전성평가 서류를 검토한 결과 아래 필수 서류가 누락·미흡하여 보완을 요청합니다.\n  가. 보완·추가 제출 서류: ${missingListText}\n3. 보완 조치 계획서(별지 제13호)를 요청일로부터 3일 이내에 제출하여 주시기 바랍니다. 끝.`;
 
-        resultBox.className = "lg:col-span-5 rounded-xl border border-rose-200 bg-rose-50/60 p-4 space-y-3";
+        resultBox.className = "lg:col-span-5 rounded-2xl border border-rose-200 bg-rose-50/60 p-4 space-y-3";
         resultBox.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <span class="px-3 py-1 rounded-full text-sm font-bold bg-rose-600 text-white">보완 필요 (미체크 항목 있음)</span>
-            <span class="text-sm font-bold text-rose-700">${missingRequired.length}건 미확인</span>
+            <span class="text-sm font-bold text-rose-700 tabular-nums">${missingRequired.length}건 미확인</span>
           </div>
           <div class="text-sm text-rose-950">
             <div class="font-bold mb-1">누락 의심 서류:</div>
@@ -1468,7 +1517,7 @@
               ${missingRequired.map(d => `<li>${d.formNo} ${d.title}</li>`).join("")}
             </ul>
           </div>
-          <button id="btn-copy-manual-edufine" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 transition">
+          <button id="btn-copy-manual-edufine" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-bold bg-rose-600 text-white hover:bg-rose-700 transition">
             <i data-lucide="copy" class="w-4 h-4"></i>
             <span>공문 요청 문구 복사</span>
           </button>
@@ -1478,7 +1527,6 @@
         });
       }
 
-      // Step 2: 6 Core Safety Measures (Clean horizontal/grid checkboxes)
       const container = document.getElementById("checklist-items-container");
       let doneCount = 0;
 
@@ -1487,8 +1535,8 @@
         const isChecked = !!checkedItems[key];
         if (isChecked) doneCount++;
         return `
-          <label class="flex items-center gap-2.5 px-3.5 py-3 rounded-lg border ${isChecked ? "border-emerald-300 bg-emerald-50/50" : "border-slate-200 hover:bg-slate-50"} cursor-pointer transition">
-            <input type="checkbox" data-chk-key="${key}" class="chk-box w-4 h-4 accent-blue-600 rounded cursor-pointer shrink-0" ${isChecked ? "checked" : ""} />
+          <label class="flex items-center gap-2.5 px-4 py-3.5 rounded-2xl border ${isChecked ? "border-emerald-300 bg-emerald-50/50" : "border-slate-200 hover:bg-slate-50"} cursor-pointer transition">
+            <input type="checkbox" data-chk-key="${key}" class="chk-box w-4 h-4 accent-[#2563EB] rounded cursor-pointer shrink-0" ${isChecked ? "checked" : ""} />
             <span class="text-base font-semibold ${isChecked ? "line-through text-slate-500" : "text-slate-900"}">${item.shortTitle}</span>
           </label>
         `;
@@ -1507,7 +1555,6 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    // --- D-Day Calculator (14 days review deadline in 1-line summary bar) ---
     function updateDDayCalculator() {
       const receiptInput = document.getElementById("dday-receipt-date").value;
       const dateEl = document.getElementById("dday-review-date");
@@ -1515,7 +1562,7 @@
       if (!receiptInput) {
         dateEl.textContent = "-";
         badgeEl.textContent = "검토 마감 미입력";
-        badgeEl.className = "px-2.5 py-0.5 rounded-full text-sm font-bold bg-slate-100 text-slate-600";
+        badgeEl.className = "px-3 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-600 tabular-nums";
         return;
       }
       const today = new Date();
@@ -1531,14 +1578,14 @@
       if (diffDays > 0) {
         badgeEl.textContent = `검토 마감 D-${diffDays}`;
         badgeEl.className = diffDays <= 3
-          ? "px-2.5 py-0.5 rounded-full text-sm font-bold bg-rose-100 text-rose-700"
-          : "px-2.5 py-0.5 rounded-full text-sm font-bold bg-blue-100 text-blue-800";
+          ? "px-3 py-1 rounded-full text-sm font-bold bg-rose-100 text-rose-700 tabular-nums"
+          : "px-3 py-1 rounded-full text-sm font-bold bg-blue-100 text-blue-800 tabular-nums";
       } else if (diffDays === 0) {
         badgeEl.textContent = "검토 마감 D-Day";
-        badgeEl.className = "px-2.5 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white";
+        badgeEl.className = "px-3 py-1 rounded-full text-sm font-bold bg-rose-600 text-white tabular-nums";
       } else {
         badgeEl.textContent = `검토 마감 D+${Math.abs(diffDays)} 초과`;
-        badgeEl.className = "px-2.5 py-0.5 rounded-full text-sm font-bold bg-rose-700 text-white";
+        badgeEl.className = "px-3 py-1 rounded-full text-sm font-bold bg-rose-700 text-white tabular-nums";
       }
     }
 
@@ -1577,8 +1624,8 @@
       const badge = document.getElementById("doc-review-status-badge");
       badge.textContent = isPass ? "통과 (적합)" : `보완 필요 (누락 의심 ${missingSafety.length + missingForms.length}건)`;
       badge.className = isPass
-        ? "px-2.5 py-1 rounded-full text-sm font-bold bg-emerald-100 text-emerald-800"
-        : "px-2.5 py-1 rounded-full text-sm font-bold bg-rose-100 text-rose-700";
+        ? "px-3 py-1 rounded-full text-sm font-bold bg-emerald-100 text-emerald-800"
+        : "px-3 py-1 rounded-full text-sm font-bold bg-rose-100 text-rose-700";
 
       document.getElementById("doc-review-meta").textContent = `파일: ${fileName} (추출 글자수 ${normalized.length.toLocaleString()}자)`;
 
@@ -1607,16 +1654,24 @@
       document.querySelectorAll(".tab-view").forEach(v => v.classList.add("hidden"));
       document.getElementById(`view-${tabName}`).classList.remove("hidden");
 
-      document.querySelectorAll(".nav-tab").forEach(btn => {
+      document.querySelectorAll(".nav-tab, .mobile-nav-tab").forEach(btn => {
         if (btn.dataset.tab === tabName) {
-          btn.classList.remove("tab-inactive", "border", "border-slate-200");
-          btn.classList.add("tab-active");
+          btn.classList.remove("nav-pill-inactive", "border", "border-slate-200/80");
+          btn.classList.add("nav-pill-active");
         } else {
-          btn.classList.remove("tab-active");
-          btn.classList.add("tab-inactive", "border", "border-slate-200");
+          btn.classList.remove("nav-pill-active");
+          btn.classList.add("nav-pill-inactive");
+          if (btn.classList.contains("mobile-nav-tab")) {
+            btn.classList.add("border", "border-slate-200/80");
+          }
         }
       });
+
+      closeMobileSidebar();
       renderAll(false);
+      if (tabName === "overview" && leafletMap) {
+        setTimeout(() => leafletMap.invalidateSize(), 120);
+      }
     }
 
     function renderAll(shouldRecenterMap = false) {
@@ -1637,11 +1692,40 @@
     }
 
     // --- Event Listeners ---
-    document.getElementById("btn-brand-home").addEventListener("click", () => {
+    const goHome = () => {
       needsMapRecenter = true;
       switchTab("overview");
       fitMapToSchool();
       window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    document.getElementById("btn-brand-home").addEventListener("click", goHome);
+    document.getElementById("btn-brand-home-mobile").addEventListener("click", goHome);
+    document.getElementById("btn-mobile-menu").addEventListener("click", openMobileSidebar);
+    document.getElementById("btn-close-mobile-menu").addEventListener("click", closeMobileSidebar);
+    document.getElementById("sidebar-backdrop").addEventListener("click", closeMobileSidebar);
+
+    window.addEventListener("resize", () => {
+      if (leafletMap && activeTab === "overview") {
+        leafletMap.invalidateSize();
+      }
+    });
+
+    document.getElementById("school-search-input").addEventListener("input", (e) => {
+      schoolSearchQuery = e.target.value;
+      renderSchoolSelect();
+    });
+
+    document.getElementById("btn-toggle-fav-school").addEventListener("click", () => {
+      const idx = favSchoolIds.indexOf(currentSchoolId);
+      if (idx >= 0) {
+        favSchoolIds.splice(idx, 1);
+        showToast("즐겨찾기에서 해제했습니다.");
+      } else {
+        favSchoolIds.push(currentSchoolId);
+        showToast("현재 학교를 즐겨찾기에 추가했습니다.", "success");
+      }
+      try { localStorage.setItem("edusafe_fav_schools_v1", JSON.stringify(favSchoolIds)); } catch (e) {}
+      renderSchoolSelect();
     });
 
     const cadastralModal = document.getElementById("cadastral-info-modal");
@@ -1668,7 +1752,7 @@
       renderAll(true);
     });
 
-    document.querySelectorAll(".nav-tab").forEach(btn => {
+    document.querySelectorAll(".nav-tab, .mobile-nav-tab").forEach(btn => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
@@ -1694,8 +1778,8 @@
         alertFilter = btn.dataset.alertFilter;
         document.querySelectorAll(".alert-filter-btn").forEach(b => {
           b.className = b === btn
-            ? "alert-filter-btn px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-900 text-white"
-            : "alert-filter-btn px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200";
+            ? "alert-filter-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-[#0F2544] text-white"
+            : "alert-filter-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200";
         });
         renderAlerts();
         if (window.lucide) lucide.createIcons();
@@ -1787,7 +1871,7 @@
       }
     });
 
-    // --- Direct PDF Download to Desktop Default Downloads Folder ---
+    // --- Direct PDF Download ---
     let lastManualSite = {
       id: "manual-temp",
       name: "학교 앞 신축 상가 현장",
@@ -1827,12 +1911,12 @@
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
 
-      ctx.fillStyle = "#0f172a";
+      ctx.fillStyle = "#0F2544";
       ctx.fillRect(0, 0, 1240, 140);
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 36px 'Noto Sans KR', sans-serif";
+      ctx.font = "bold 36px 'Pretendard Variable', sans-serif";
       ctx.fillText("교육시설 안전성평가 기초 현황 및 사전점검서", 60, 72);
-      ctx.font = "20px 'Noto Sans KR', sans-serif";
+      ctx.font = "20px 'Pretendard Variable', sans-serif";
       ctx.fillStyle = "#cbd5e1";
       ctx.fillText(`생성일시: ${new Date().toLocaleString("ko-KR")}  |  학교앞공사알리미`, 60, 110);
 
@@ -1843,9 +1927,9 @@
       ctx.strokeRect(60, 175, 1120, 290);
 
       ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 26px 'Noto Sans KR', sans-serif";
+      ctx.font = "bold 26px 'Pretendard Variable', sans-serif";
       ctx.fillText("1. 대상 학교 및 공사 현장 개요", 85, 220);
-      ctx.font = "21px 'Noto Sans KR', sans-serif";
+      ctx.font = "21px 'Pretendard Variable', sans-serif";
       ctx.fillText(`• 교육시설명: ${school.name} (${school.address})`, 95, 265);
       ctx.fillText(`• 공사현장명: ${site.name} (${site.type} / ${site.status})`, 95, 305);
       ctx.fillText(`• 시공사 / 현장대리인: ${site.contractor || "-"} / ${site.siteManager || "-"} (${site.contact || "-"})`, 95, 345);
@@ -1857,17 +1941,17 @@
       ctx.strokeStyle = res.isTarget ? "#e11d48" : "#d97706";
       ctx.strokeRect(60, 495, 1120, 140);
       ctx.fillStyle = res.isTarget ? "#be123c" : "#b45309";
-      ctx.font = "bold 24px 'Noto Sans KR', sans-serif";
+      ctx.font = "bold 24px 'Pretendard Variable', sans-serif";
       ctx.fillText(`2. 법적 판정 결과: ${res.badgeText}`, 85, 538);
       ctx.fillStyle = "#1e293b";
-      ctx.font = "20px 'Noto Sans KR', sans-serif";
+      ctx.font = "20px 'Pretendard Variable', sans-serif";
       ctx.fillText(res.reason.slice(0, 56), 85, 578);
       if (res.reason.length > 56) ctx.fillText(res.reason.slice(56, 112), 85, 608);
 
       ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 24px 'Noto Sans KR', sans-serif";
+      ctx.font = "bold 24px 'Pretendard Variable', sans-serif";
       ctx.fillText("3. 6대 안전대책 사전 점검 현황 (운영 기준 제6조)", 60, 690);
-      ctx.font = "20px 'Noto Sans KR', sans-serif";
+      ctx.font = "20px 'Pretendard Variable', sans-serif";
       let y = 735;
       CHECKLIST_TEMPLATE.forEach(item => {
         const ok = !!checkedItems[`${site.id}_${item.id}`];
@@ -1878,10 +1962,10 @@
 
       y += 30;
       ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 24px 'Noto Sans KR', sans-serif";
+      ctx.font = "bold 24px 'Pretendard Variable', sans-serif";
       ctx.fillText("4. 학교 준비 · 체크 서류 (학교·교육청 작성/확인)", 60, y);
       y += 42;
-      ctx.font = "19px 'Noto Sans KR', sans-serif";
+      ctx.font = "19px 'Pretendard Variable', sans-serif";
       SCHOOL_DOCS_TEMPLATE.forEach(doc => {
         const ready = !!docPrepared[`${site.id}_${doc.id}`];
         ctx.fillStyle = ready ? "#047857" : "#475569";
@@ -1891,10 +1975,10 @@
 
       y += 28;
       ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 24px 'Noto Sans KR', sans-serif";
+      ctx.font = "bold 24px 'Pretendard Variable', sans-serif";
       ctx.fillText("5. 시공사 제출 서류 (착공 전 평가 완료 후 14일 이내 제출)", 60, y);
       y += 42;
-      ctx.font = "19px 'Noto Sans KR', sans-serif";
+      ctx.font = "19px 'Pretendard Variable', sans-serif";
       CONTRACTOR_DOCS_TEMPLATE.forEach(doc => {
         const ready = !!docPrepared[`${site.id}_${doc.id}`];
         ctx.fillStyle = ready ? "#047857" : "#475569";
@@ -1927,12 +2011,12 @@
       const excLimit = exc > 0 ? (1.5 * exc + 4.0).toFixed(1) + "m" : "해당없음";
       const box = document.getElementById("manual-result-box");
       box.className = res.isTarget
-        ? "rounded-xl border p-4 bg-rose-50 border-rose-200"
-        : "rounded-xl border p-4 bg-amber-50 border-amber-200";
+        ? "rounded-2xl border p-5 bg-rose-50 border-rose-200"
+        : "rounded-2xl border p-5 bg-amber-50 border-amber-200";
       box.innerHTML = `
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <span class="px-2.5 py-1 rounded-full text-sm font-bold ${res.isTarget ? "bg-rose-600 text-white" : "bg-amber-600 text-white"}">${res.badgeText}</span>
-          <span class="text-sm font-semibold text-slate-600">실측 거리 ${Number(lastManualSite.distanceM).toFixed(1)}m · 굴착영향거리 ${excLimit}</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <span class="px-3 py-1 rounded-full text-sm font-bold ${res.isTarget ? "bg-rose-600 text-white" : "bg-amber-600 text-white"}">${res.badgeText}</span>
+          <span class="text-sm font-semibold text-slate-600 tabular-nums">실측 거리 ${Number(lastManualSite.distanceM).toFixed(1)}m · 굴착영향거리 ${excLimit}</span>
         </div>
         <div class="text-base font-bold text-slate-900 mb-1">${lastManualSite.name} (${lastManualSite.type})</div>
         <p class="text-sm text-slate-700 leading-relaxed">${res.reason}</p>
@@ -1972,8 +2056,7 @@
     document.getElementById("btn-add-manual-site").addEventListener("click", () => {
       updateManualSiteFromInputs();
       const school = getCurrentSchool();
-      const sLat = school.lat || 37.2007;
-      const sLon = school.lon || 127.0714;
+      const [sLat, sLon] = getSchoolLatLng(school);
       const offsetDeg = Math.max(0.00025, (lastManualSite.distanceM + 35) / 111320);
       const angle = Math.random() * Math.PI * 2;
       const lat = sLat + Math.sin(angle) * offsetDeg;
@@ -2037,9 +2120,10 @@
       }
     };
     document.getElementById("btn-open-add-school").addEventListener("click", () => {
+      closeMobileSidebar();
       document.getElementById("new-school-lat").value = "";
       document.getElementById("new-school-lng").value = "";
-      document.getElementById("new-school-coords-label").textContent = "주소 또는 학교명으로 자동 검색 (지도 직접 클릭도 가능)";
+      document.getElementById("new-school-coords-label").textContent = "학교명 또는 도로명 주소로 자동 검색 (지도 직접 클릭도 가능)";
       document.getElementById("new-school-name").value = "";
       document.getElementById("new-school-address").value = "";
       addSchoolModal.classList.remove("hidden");
