@@ -525,14 +525,14 @@
               </div>
 
               <div class="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-sm font-bold text-indigo-950">K-에듀파인 공문용 보완 요청 복사 문구</span>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span id="doc-review-edufine-label" class="text-sm font-bold text-indigo-950">K-에듀파인 공문용 복사 문구</span>
                   <button id="btn-copy-edufine" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold bg-[#2563EB] text-white hover:bg-blue-700 transition">
                     <i data-lucide="copy" class="w-4 h-4"></i>
-                    <span>공문 문구 복사</span>
+                    <span id="btn-copy-edufine-text">공문 문구 복사</span>
                   </button>
                 </div>
-                <textarea id="doc-review-edufine-text" rows="4" readonly class="w-full text-sm bg-white border border-indigo-200 rounded-xl p-3 text-slate-800 leading-relaxed focus:outline-none"></textarea>
+                <textarea id="doc-review-edufine-text" rows="8" readonly class="w-full text-sm bg-white border border-indigo-200 rounded-xl p-3 text-slate-800 leading-relaxed focus:outline-none"></textarea>
               </div>
             </div>
           </div>
@@ -1435,6 +1435,55 @@
       });
     }
 
+    // --- 경기도교육청 「한 곳에 정리한 공문서 작성법」 준수 공문 문구 생성기 ---
+    function formatKoreanOfficialDate(daysOffset = 3) {
+      const d = new Date();
+      d.setDate(d.getDate() + daysOffset);
+      const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
+      return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.(${weekdays[d.getDay()]})`;
+    }
+
+    function buildEdufineOfficialText({ schoolName, siteName, distanceM, missingItems }) {
+      const items = (missingItems || []).filter(Boolean);
+      const hasDistance = distanceM !== null && distanceM !== undefined && !Number.isNaN(Number(distanceM));
+      const siteLabel = hasDistance
+        ? `${siteName}(학교 경계 이격거리 ${Number(distanceM).toFixed(1)}m)`
+        : siteName;
+
+      if (items.length === 0) {
+        return [
+          `제목: ${schoolName} 주변 건설공사 교육시설 안전성평가 검토 결과 통보`,
+          ``,
+          `1. 관련: 「교육시설 등의 안전 및 유지관리 등에 관한 법률」 제19조 및 「교육시설 안전성평가 운영 기준」`,
+          `2. 귀사에서 제출한 ${schoolName} 인근 '${siteName}'의 교육시설 안전성평가 서류를 검토한 결과 적합함을 알려드립니다.`,
+          `3. 공사 기간 중 제출하신 안전대책(통학로 안전, 가설·화재·지반 안전 등)을 성실히 이행하여 주시기 바랍니다.`,
+          ``,
+          `붙임  교육시설 안전성평가 검토 결과 통보서(별지 제10호) 1부.  끝.`
+        ].join("\n");
+      }
+
+      const deadlineStr = formatKoreanOfficialDate(3);
+      const missingBlock = items.length === 1
+        ? [`  나. 보완·제출 서류: ${items[0]}`]
+        : [
+            `  나. 보완·제출 서류`,
+            ...items.map((item, idx) => `    ${idx + 1}) ${item}`)
+          ];
+
+      return [
+        `제목: [제출] ${schoolName} 주변 건설공사 교육시설 안전성평가 서류 보완 요청`,
+        ``,
+        `1. 관련: 「교육시설 등의 안전 및 유지관리 등에 관한 법률」 제19조 및 「교육시설 안전성평가 운영 기준」`,
+        `2. 귀사에서 제출한 ${schoolName} 인근 건설공사의 교육시설 안전성평가 서류를 검토한 결과, 아래와 같이 필수 서류가 누락·미확인되어 보완을 요청하오니 기한 내에 제출하여 주시기 바랍니다.`,
+        `  가. 대상 현장: ${siteLabel}`,
+        ...missingBlock,
+        `  다. 제출 기한: ${deadlineStr} 18:00까지(요청일로부터 3일 이내)`,
+        `  라. 제출 서류: 안전성평가 보완 조치 계획서(별지 제13호) 및 누락 서류 일체`,
+        ``,
+        `붙임  교육시설 안전성평가 검토 결과 보완 요청서(별지 제11호) 1부.  끝.`
+      ].join("\n");
+    }
+
     function setReviewMode(mode) {
       const btnAuto = document.getElementById("btn-review-mode-auto");
       const btnManual = document.getElementById("btn-review-mode-manual");
@@ -1491,19 +1540,38 @@
       const missingRequired = MANUAL_REVIEW_DOCS.filter(doc => doc.required && !docPrepared[`${siteKeyPrefix}_${doc.id}`]);
       const resultBox = document.getElementById("manual-review-result-box");
       const siteName = site ? site.name : "인접 건설공사 현장";
+      const siteDist = site ? site.distanceM : null;
 
       if (missingRequired.length === 0) {
-        resultBox.className = "lg:col-span-5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2.5";
+        const passMsg = buildEdufineOfficialText({
+          schoolName: school.name,
+          siteName,
+          distanceM: siteDist,
+          missingItems: []
+        });
+        resultBox.className = "lg:col-span-5 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3";
         resultBox.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <span class="px-3 py-1 rounded-full text-sm font-bold bg-emerald-600 text-white">통과 (적합)</span>
             <span class="text-sm font-semibold text-emerald-800">필수 서류 확인 완료</span>
           </div>
           <p class="text-sm text-emerald-950 leading-relaxed">필수 별지 서류(1·2·3·4·7·8·9호)가 모두 확인되었습니다. 3단계에서 <strong>별지 제10호 통보서</strong>를 14일 이내 시공사에 통보하세요.</p>
+          <button id="btn-copy-manual-pass-edufine" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>검토 결과 통보 문구 복사(별지 제10호)</span>
+          </button>
         `;
+        document.getElementById("btn-copy-manual-pass-edufine").addEventListener("click", () => {
+          copyToClipboard(passMsg, "검토 결과 통보 공문 문구(별지 제10호)를 복사했습니다.");
+        });
       } else {
-        const missingListText = missingRequired.map(d => `${d.formNo} ${d.title}`).join(", ");
-        const edufineMsg = `1. 관련: 「교육시설 등의 안전 및 유지관리 등에 관한 법률」 및 교육시설 안전성평가 운영 기준\n2. 귀 사에서 제출한 '${school.name}' 인근 '${siteName}' 안전성평가 서류를 검토한 결과 아래 필수 서류가 누락·미흡하여 보완을 요청합니다.\n  가. 보완·추가 제출 서류: ${missingListText}\n3. 보완 조치 계획서(별지 제13호)를 요청일로부터 3일 이내에 제출하여 주시기 바랍니다. 끝.`;
+        const missingItems = missingRequired.map(d => `${d.formNo} ${d.title}`);
+        const edufineMsg = buildEdufineOfficialText({
+          schoolName: school.name,
+          siteName,
+          distanceM: siteDist,
+          missingItems
+        });
 
         resultBox.className = "lg:col-span-5 rounded-2xl border border-rose-200 bg-rose-50/60 p-4 space-y-3";
         resultBox.innerHTML = `
@@ -1519,11 +1587,11 @@
           </div>
           <button id="btn-copy-manual-edufine" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-bold bg-rose-600 text-white hover:bg-rose-700 transition">
             <i data-lucide="copy" class="w-4 h-4"></i>
-            <span>공문 요청 문구 복사</span>
+            <span>공문 요청 문구 복사(별지 제11호)</span>
           </button>
         `;
         document.getElementById("btn-copy-manual-edufine").addEventListener("click", () => {
-          copyToClipboard(edufineMsg, "누락 서류가 포함된 공문 보완 요청 문구를 복사했습니다.");
+          copyToClipboard(edufineMsg, "경기도교육청 공문서 작성법 기준 보완 요청 문구를 복사했습니다.");
         });
       }
 
@@ -1642,10 +1710,24 @@
       const school = getCurrentSchool();
       const site = getSelectedSite();
       const siteName = site ? site.name : "인접 건설공사 현장";
-      const edufineText = isPass
-        ? `1. 관련: 「교육시설 등의 안전 및 유지관리 등에 관한 법률」 및 교육시설 안전성평가 운영 기준\n2. 귀 사에서 제출한 '${siteName}' 교육시설 안전성평가서(${fileName})를 검토한 결과, 6대 안전대책 및 별지 제1~9호 주요 항목이 적정하게 반영되었음을 알려드립니다.\n3. 착공 후에도 통학로 안전 확보 및 악천후 작업 중지 계획을 철저히 이행하여 주시기 바랍니다. 끝.`
-        : `1. 관련: 「교육시설 등의 안전 및 유지관리 등에 관한 법률」 및 교육시설 안전성평가 운영 기준 제6조\n2. 귀 사에서 제출한 '${school.name}' 인근 '${siteName}' 교육시설 안전성평가서(${fileName})를 검토한 결과 아래 사항이 누락·미흡하여 보완을 요청합니다.\n  가. 보완 필요 내용(6대 안전대책): ${missingSafety.length ? missingSafety.map(m => m.title).join(", ") : "없음"}\n  나. 추가 제출 요구 서류(별지 제1~9호): ${missingForms.length ? missingForms.map(f => `${f.formNo} ${f.title}`).join(", ") : "없음"}\n3. 보완 서류는 요청일로부터 3일 이내에 학교 및 관할 교육청으로 제출하여 주시기 바랍니다. 끝.`;
+      const siteDist = site ? site.distanceM : null;
+      const missingCombined = [
+        ...missingForms.map(f => `${f.formNo} ${f.title}`),
+        ...missingSafety.map(m => `${m.title} 보완 내용`)
+      ];
+      const edufineText = buildEdufineOfficialText({
+        schoolName: school.name,
+        siteName,
+        distanceM: siteDist,
+        missingItems: isPass ? [] : missingCombined
+      });
 
+      document.getElementById("doc-review-edufine-label").textContent = isPass
+        ? "K-에듀파인 공문용 검토 결과 통보 문구 (별지 제10호)"
+        : "K-에듀파인 공문용 보완 요청 문구 (별지 제11호)";
+      document.getElementById("btn-copy-edufine-text").textContent = isPass
+        ? "검토 결과 통보 문구 복사(별지 제10호)"
+        : "공문 요청 문구 복사(별지 제11호)";
       document.getElementById("doc-review-edufine-text").value = edufineText;
     }
 
