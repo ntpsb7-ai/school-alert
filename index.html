@@ -572,17 +572,35 @@
           </h2>
 
           <div class="space-y-2.5 text-base">
-            <div class="flex flex-wrap items-center gap-2.5 px-4 py-3 rounded-2xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-950">
-              <span class="px-3 py-0.5 rounded-full text-sm font-bold bg-emerald-600 text-white shrink-0">정상 시</span>
-              <span><strong>별지 제10호 통보</strong> (서류 접수 후 14일 이내 시공사에 검토 결과 통보)</span>
+            <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-2xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-950">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span class="px-3 py-0.5 rounded-full text-sm font-bold bg-emerald-600 text-white shrink-0">정상 시</span>
+                <span><strong>별지 제10호 통보</strong> (서류 접수 후 14일 이내 시공사에 검토 결과 통보)</span>
+              </div>
+              <button id="btn-gen-doc-10" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-bold bg-white text-emerald-800 border border-emerald-300 hover:bg-emerald-100 shrink-0 transition">
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+                <span>공문 자동 생성</span>
+              </button>
             </div>
-            <div class="flex flex-wrap items-center gap-2.5 px-4 py-3 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-amber-950">
-              <span class="px-3 py-0.5 rounded-full text-sm font-bold bg-amber-600 text-white shrink-0">보완 필요 시</span>
-              <span><strong>별지 제11호 보완 요청</strong> (시공사 3일 이내 보완 조치 계획서 제출 확인)</span>
+            <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-2xl bg-amber-50/80 border border-amber-200/80 text-amber-950">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span class="px-3 py-0.5 rounded-full text-sm font-bold bg-amber-600 text-white shrink-0">보완 필요 시</span>
+                <span><strong>별지 제11호 보완 요청</strong> (시공사 3일 이내 보완 조치 계획서 제출 확인)</span>
+              </div>
+              <button id="btn-gen-doc-11" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-bold bg-white text-amber-900 border border-amber-300 hover:bg-amber-100 shrink-0 transition">
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+                <span>공문 자동 생성</span>
+              </button>
             </div>
-            <div class="flex flex-wrap items-center gap-2.5 px-4 py-3 rounded-2xl bg-rose-50/80 border border-rose-200/80 text-rose-950">
-              <span class="px-3 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white shrink-0">미이행 시</span>
-              <span><strong>별지 제15호 지자체 안전 확보 요청</strong> (시공사 미이행 시 인허가 기관·지자체 제출)</span>
+            <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-2xl bg-rose-50/80 border border-rose-200/80 text-rose-950">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span class="px-3 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white shrink-0">미이행 시</span>
+                <span><strong>별지 제15호 지자체 안전 확보 요청</strong> (시공사 미이행 시 인허가 기관·지자체 제출)</span>
+              </div>
+              <button id="btn-gen-doc-15" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-bold bg-white text-rose-800 border border-rose-300 hover:bg-rose-100 shrink-0 transition">
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+                <span>공문 자동 생성</span>
+              </button>
             </div>
           </div>
         </div>
@@ -661,6 +679,29 @@
       </details>
       <div class="flex justify-end">
         <button id="btn-ok-cadastral-modal" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Official Document Auto-Generation Modal (별지 제10호 / 제11호 / 제15호) -->
+  <div id="official-doc-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-xl border border-slate-200/80 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 id="official-doc-modal-title" class="text-xl font-bold text-slate-900">공문 자동 생성</h3>
+          <p class="text-sm text-slate-500 mt-0.5">경기도교육청 「한 곳에 정리한 공문서 작성법」 기준 초안입니다. 내용을 직접 수정한 뒤 복사해 사용하세요.</p>
+        </div>
+        <button id="btn-close-official-doc-modal" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <textarea id="official-doc-textarea" rows="13" class="w-full text-sm bg-[#F2F5FA] border border-slate-300 rounded-2xl p-4 text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <button id="btn-cancel-official-doc-modal" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">닫기</button>
+        <button id="btn-copy-official-doc-modal" type="button" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#2563EB] hover:bg-blue-700 shadow-xs transition">
+          <i data-lucide="copy" class="w-4 h-4"></i>
+          <span>공문 복사</span>
+        </button>
       </div>
     </div>
   </div>
@@ -1435,38 +1476,73 @@
       });
     }
 
-    // --- 경기도교육청 「한 곳에 정리한 공문서 작성법」 준수 공문 문구 생성기 ---
-    function formatKoreanOfficialDate(daysOffset = 3) {
-      const d = new Date();
-      d.setDate(d.getDate() + daysOffset);
+    // --- 경기도교육청 「한 곳에 정리한 공문서 작성법」 준수 공문 자동 생성기 ---
+    function formatKoreanDateObj(d) {
       const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
       return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.(${weekdays[d.getDay()]})`;
     }
 
-    function buildEdufineOfficialText({ schoolName, siteName, distanceM, missingDocs = [], missingSafety = [] }) {
+    function formatKoreanOfficialDate(daysOffset = 3) {
+      const d = new Date();
+      d.setDate(d.getDate() + daysOffset);
+      return formatKoreanDateObj(d);
+    }
+
+    function getReceiptDatesFormatted() {
+      const receiptEl = document.getElementById("dday-receipt-date");
+      const receiptVal = receiptEl ? receiptEl.value : "";
+      const base = receiptVal ? new Date(receiptVal + "T00:00:00") : new Date();
+      const plus14 = new Date(base.getTime());
+      plus14.setDate(plus14.getDate() + 14);
+      return {
+        receiptDateStr: formatKoreanDateObj(base),
+        deadline14Str: formatKoreanDateObj(plus14)
+      };
+    }
+
+    function buildOfficialDocument(docType, { schoolName, siteName, distanceM, missingDocs = [], missingSafety = [] }) {
       const docs = (missingDocs || []).filter(Boolean);
       const safety = (missingSafety || []).filter(Boolean);
       const hasDistance = distanceM !== null && distanceM !== undefined && !Number.isNaN(Number(distanceM));
       const siteLabel = hasDistance
         ? `${siteName}(학교 경계 이격거리 ${Number(distanceM).toFixed(1)}m)`
         : siteName;
+      const { receiptDateStr, deadline14Str } = getReceiptDatesFormatted();
 
-      if (docs.length === 0 && safety.length === 0) {
+      if (docType === "form10") {
         return [
           `제목: ${schoolName} 주변 건설공사 교육시설 안전성평가 검토 결과 통보`,
           ``,
           `1. 관련: 「교육시설 등의 안전 및 유지관리 등에 관한 법률」 제19조 및 「교육시설 안전성평가 운영 기준」`,
-          `2. 귀사에서 제출한 ${schoolName} 인근 '${siteName}'의 교육시설 안전성평가 서류를 검토한 결과 적합함을 알려드립니다.`,
+          `2. 귀사에서 ${receiptDateStr} 제출한 ${schoolName} 인근 건설공사의 교육시설 안전성평가 서류를 검토한 결과(서류 접수일로부터 14일 이내 통보, 통보 기한: ${deadline14Str}), 아래와 같이 적합함을 알려드립니다.`,
+          `  가. 대상 현장: ${siteLabel}`,
+          `  나. 검토 결과: 적합(필수 별지 서류 및 6대 안전대책 반영 확인)`,
           `3. 공사 기간 중 제출하신 6대 안전대책(사전조사, 지반안전, 주변안전시설, 화재안전, 악천후 작업제한, 통학로 안전)을 성실히 이행하여 주시기 바랍니다.`,
           ``,
           `붙임  교육시설 안전성평가 검토 결과 통보서(별지 제10호) 1부.  끝.`
         ].join("\n");
       }
 
+      if (docType === "form15") {
+        return [
+          `제목: [협조] ${schoolName} 주변 건설공사 교육시설 안전성평가 미이행에 따른 안전 확보 조치 요청`,
+          ``,
+          `1. 관련: 「교육시설 등의 안전 및 유지관리 등에 관한 법률」 제19조 및 「교육시설 안전성평가 운영 기준」`,
+          `2. ${schoolName} 인근 건설공사 시공사가 안전성평가 검토 결과(또는 보완 요청 사항)를 기한 내에 이행하지 않아 학생 및 교육시설의 안전 확보를 위하여 아래와 같이 조치를 요청하오니 협조하여 주시기 바랍니다.`,
+          `  가. 대상 현장: ${siteLabel}`,
+          `  나. 미이행 내용: 안전성평가 보완 조치 계획서 미제출 또는 안전대책 미이행`,
+          `  다. 요청 사항: 해당 건설공사의 안전 확보를 위한 행정 지도 및 필요한 조치 이행`,
+          ``,
+          `붙임  교육시설 안전 확보 조치 요청서(별지 제15호) 1부.  끝.`
+        ].join("\n");
+      }
+
+      // form11 (보완 필요 시)
       const deadlineStr = formatKoreanOfficialDate(3);
       const subItems = [];
       if (docs.length > 0) subItems.push(`누락 서류: ${docs.join(", ")}`);
       if (safety.length > 0) subItems.push(`6대 안전대책 보완: ${safety.join(", ")}`);
+      if (subItems.length === 0) subItems.push(`세부 보완 사항 입력(예: 통학로 안전 확보 계획 보완)`);
 
       const missingBlock = subItems.length === 1
         ? [`  나. 보완 요청 사항: ${subItems[0]}`]
@@ -1479,7 +1555,7 @@
         `제목: [제출] ${schoolName} 주변 건설공사 교육시설 안전성평가 서류 보완 요청`,
         ``,
         `1. 관련: 「교육시설 등의 안전 및 유지관리 등에 관한 법률」 제19조 및 「교육시설 안전성평가 운영 기준」`,
-        `2. 귀사에서 제출한 ${schoolName} 인근 건설공사의 교육시설 안전성평가 서류를 검토한 결과, 아래와 같이 보완이 필요하오니 기한 내에 보완 제출하여 주시기 바랍니다.`,
+        `2. 귀사에서 ${receiptDateStr} 제출한 ${schoolName} 인근 건설공사의 교육시설 안전성평가 서류를 검토한 결과, 아래와 같이 보완이 필요하오니 기한 내에 보완 제출하여 주시기 바랍니다.`,
         `  가. 대상 현장: ${siteLabel}`,
         ...missingBlock,
         `  다. 제출 기한: ${deadlineStr} 18:00까지(요청일로부터 3일 이내)`,
@@ -1487,6 +1563,47 @@
         ``,
         `붙임  교육시설 안전성평가 검토 결과 보완 요청서(별지 제11호) 1부.  끝.`
       ].join("\n");
+    }
+
+    function buildEdufineOfficialText({ schoolName, siteName, distanceM, missingDocs = [], missingSafety = [] }) {
+      const isPass = (missingDocs || []).filter(Boolean).length === 0 && (missingSafety || []).filter(Boolean).length === 0;
+      return buildOfficialDocument(isPass ? "form10" : "form11", {
+        schoolName,
+        siteName,
+        distanceM,
+        missingDocs,
+        missingSafety
+      });
+    }
+
+    function openOfficialDocModal(docType) {
+      const school = getCurrentSchool();
+      const site = getSelectedSite();
+      const siteKeyPrefix = site ? site.id : school.id;
+      const siteName = site ? site.name : "인접 건설공사 현장";
+      const siteDist = site ? site.distanceM : null;
+
+      const missingDocs = MANUAL_REVIEW_DOCS
+        .filter(doc => doc.required && !docPrepared[`${siteKeyPrefix}_${doc.id}`])
+        .map(d => `${d.formNo} ${d.title}`);
+      const missingSafety = CHECKLIST_TEMPLATE
+        .filter(item => !checkedItems[`${siteKeyPrefix}_${item.id}`])
+        .map(m => m.shortTitle.replace(/^\d+\.\s*/, ""));
+
+      const titles = {
+        form10: "별지 제10호 검토 결과 통보 공문 (정상 시)",
+        form11: "별지 제11호 서류 보완 요청 공문 (보완 필요 시)",
+        form15: "별지 제15호 지자체 안전 확보 요청 공문 (미이행 시)"
+      };
+      document.getElementById("official-doc-modal-title").textContent = titles[docType] || "공문 자동 생성";
+      document.getElementById("official-doc-textarea").value = buildOfficialDocument(docType, {
+        schoolName: school.name,
+        siteName,
+        distanceM: siteDist,
+        missingDocs,
+        missingSafety
+      });
+      document.getElementById("official-doc-modal").classList.remove("hidden");
     }
 
     function setReviewMode(mode) {
@@ -1965,7 +2082,10 @@
       if (text) copyToClipboard(text, "K-에듀파인 공문용 문구가 클립보드에 복사되었습니다.");
     });
 
-    document.getElementById("dday-receipt-date").addEventListener("change", updateDDayCalculator);
+    document.getElementById("dday-receipt-date").addEventListener("change", () => {
+      updateDDayCalculator();
+      renderChecklistAndDocs();
+    });
     document.getElementById("btn-toggle-receipt-edit").addEventListener("click", () => {
       document.getElementById("receipt-edit-row").classList.toggle("hidden");
     });
@@ -1974,6 +2094,18 @@
     });
     document.getElementById("btn-review-mode-auto").addEventListener("click", () => setReviewMode("auto"));
     document.getElementById("btn-review-mode-manual").addEventListener("click", () => setReviewMode("manual"));
+
+    // 3단계 공문 자동 생성 버튼 및 모달 이벤트
+    document.getElementById("btn-gen-doc-10").addEventListener("click", () => openOfficialDocModal("form10"));
+    document.getElementById("btn-gen-doc-11").addEventListener("click", () => openOfficialDocModal("form11"));
+    document.getElementById("btn-gen-doc-15").addEventListener("click", () => openOfficialDocModal("form15"));
+    const closeOfficialDocModal = () => document.getElementById("official-doc-modal").classList.add("hidden");
+    document.getElementById("btn-close-official-doc-modal").addEventListener("click", closeOfficialDocModal);
+    document.getElementById("btn-cancel-official-doc-modal").addEventListener("click", closeOfficialDocModal);
+    document.getElementById("btn-copy-official-doc-modal").addEventListener("click", () => {
+      const text = document.getElementById("official-doc-textarea").value;
+      if (text) copyToClipboard(text, "공문 초안이 클립보드에 복사되었습니다.");
+    });
 
     document.getElementById("doc-review-file").addEventListener("change", async (e) => {
       const file = e.target.files[0];
