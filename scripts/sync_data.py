@@ -297,13 +297,42 @@ def nominatim_geocode(address: str) -> tuple[float, float] | None:
     return None
 
 
-def geocode_address(address: str, vworld_key: str, addr_type: str = "PARCEL") -> tuple[float, float] | None:
-    """브이월드 키가 있으면 브이월드로, 없으면 Nominatim으로 주소를 (lon, lat) 변환합니다."""
+def kakao_geocode(address: str, api_key: str) -> tuple[float, float] | None:
+    """카카오 로컬 주소 검색 API로 지번/도로명 주소를 (lon, lat) 좌표로 변환합니다."""
+    addr = (address or "").strip()
+    if not (api_key and addr):
+        return None
+    url = "https://dapi.kakao.com/v2/local/search/address.json"
+    headers = {"Authorization": f"KakaoAK {api_key.strip()}"}
+    params = {"query": addr}
+    try:
+        resp = requests.get(url, headers=headers, params=params, timeout=15)
+        resp.raise_for_status()
+        docs = resp.json().get("documents") or []
+        if docs:
+            return float(docs[0]["x"]), float(docs[0]["y"])
+    except Exception as exc:
+        print(f"[WARN] 카카오 지오코딩 실패 ({addr}): {exc}")
+    return None
+
+
+def geocode_address(
+    address: str,
+    vworld_key: str,
+    addr_type: str = "PARCEL",
+    kakao_key: str = "",
+) -> tuple[float, float] | None:
+    """카카오(최우선) → 브이월드 → Nominatim 순으로 주소를 (lon, lat) 변환합니다."""
     addr = (address or "").strip()
     if not addr:
         return None
     if addr in _GEOCODE_CACHE:
         return _GEOCODE_CACHE[addr]
+    if kakao_key:
+        res = kakao_geocode(addr, kakao_key)
+        if res:
+            _GEOCODE_CACHE[addr] = res
+            return res
     if vworld_key:
         res = vworld_geocode(addr, vworld_key, addr_type=addr_type)
         if res:
@@ -315,16 +344,31 @@ def geocode_address(address: str, vworld_key: str, addr_type: str = "PARCEL") ->
 # ---------------------------------------------------------------------------
 # 3. 국토교통부 건축HUB 인허가/착공 API
 # ---------------------------------------------------------------------------
+def _is_api_success(result_code: str, result_msg: str) -> bool:
+    """공공데이터포털·건설CALS 공통 정상 응답 여부를 판별합니다."""
+    code = (result_code or "").strip().upper()
+    msg = (result_msg or "").strip().upper()
+    if not code:
+        return True
+    if code in ("0", "00", "200", "OK", "SUCCESS"):
+        return True
+    if "NORMAL" in msg:
+        return True
+    return False
+
+
 def _parse_archhub_response(resp: requests.Response) -> tuple[int, list[dict[str, Any]], str]:
-    """건축HUB 응답(JSON 또는 XML)을 파싱해 (totalCount, items, error_msg)를 반환합니다."""
+    """건축HUB·공공API 응답(JSON 또는 XML)을 파싱해 (totalCount, items, error_msg)를 반환합니다."""
     text = resp.text.strip()
+    if not text:
+        return 0, [], "빈 응답 (no element found)"
     if text.startswith("{"):
         payload = resp.json()
         response_obj = payload.get("response", {})
         header = response_obj.get("header", {})
         result_code = str(header.get("resultCode", ""))
         result_msg = str(header.get("resultMsg", ""))
-        if result_code and result_code != "00":
+        if not _is_api_success(result_code, result_msg):
             return 0, [], f"resultCode={result_code}, resultMsg={result_msg}"
         body = response_obj.get("body", {})
         total_count = _to_int(body.get("totalCount"), 0)
@@ -345,7 +389,7 @@ def _parse_archhub_response(resp: requests.Response) -> tuple[int, list[dict[str
         result_msg = root.findtext(".//resultMsg") or ""
         if err_msg:
             return 0, [], f"XML 오류: {err_msg} ({root.findtext('.//returnReasonCode') or ''})"
-        if result_code and result_code != "00":
+        if not _is_api_success(result_code, result_msg):
             return 0, [], f"resultCode={result_code}, resultMsg={result_msg}"
         total_count = _to_int(root.findtext(".//totalCount"), 0)
         item_list = []
@@ -410,21 +454,45 @@ def fetch_archhub_permits(
             "pageNo": str(page),
             "_type": "json",
         }
-        try:
-            resp = requests.get(url, params=params, timeout=25)
-            resp.raise_for_status()
-            total_count, page_items, err = _parse_archhub_response(resp)
-            if err:
-                print(f"[WARN] 건축HUB API 오류 ({sigungu_cd}-{bjdong_cd}, page={page}): {err}")
+        page_ok = False
+        last_err = ""
+        for attempt in range(1, 4):
+            try:
+                resp = requests.get(url, params=params, timeout=25)
+                if resp.status_code >= 500:
+                    raise requests.HTTPError(f"{resp.status_code} Server Error", response=resp)
+                resp.raise_for_status()
+                total_count, page_items, err = _parse_archhub_response(resp)
+                if err:
+                    is_transient = (
+                        "빈 응답" in err
+                        or "no element found" in err.lower()
+                        or "응답 파싱 실패" in err
+                    )
+                    if is_transient and attempt < 3:
+                        print(f"[RETRY] 건축HUB ({sigungu_cd}-{bjdong_cd}, page={page}) {attempt}/3 재시도 (사유: {err})")
+                        time.sleep(2)
+                        continue
+                    last_err = err
+                    break
+                page_ok = True
                 break
-            pages_fetched = page
-            if not page_items:
-                break
-            all_items.extend(page_items)
-            if len(all_items) >= total_count:
-                break
-        except Exception as exc:
-            print(f"[WARN] 건축HUB API 조회 실패 ({sigungu_cd}-{bjdong_cd}, page={page}): {exc}")
+            except Exception as exc:
+                last_err = str(exc)
+                if attempt < 3:
+                    print(f"[RETRY] 건축HUB ({sigungu_cd}-{bjdong_cd}, page={page}) {attempt}/3 재시도 (사유: {exc})")
+                    time.sleep(2)
+                else:
+                    break
+
+        if not page_ok:
+            print(f"[WARN] 건축HUB API 조회 실패 ({sigungu_cd}-{bjdong_cd}, page={page}): {last_err}")
+            break
+        pages_fetched = page
+        if not page_items:
+            break
+        all_items.extend(page_items)
+        if len(all_items) >= total_count:
             break
 
     active_items = [it for it in all_items if _is_active_construction(it, cutoff)]
@@ -476,6 +544,7 @@ def build_sites_from_archhub(
     vworld_domain: str,
     max_distance_m: float,
     now_short: str,
+    kakao_key: str = "",
 ) -> list[dict[str, Any]]:
     """건축HUB 인허가 목록을 지오코딩·지적도 매칭·거리 계산 후 실제 지도(Leaflet) 포맷으로 변환합니다."""
     sites: list[dict[str, Any]] = []
@@ -485,7 +554,7 @@ def build_sites_from_archhub(
         if not plat_plc:
             continue
 
-        coords = geocode_address(plat_plc, vworld_key, addr_type="PARCEL")
+        coords = geocode_address(plat_plc, vworld_key, addr_type="PARCEL", kakao_key=kakao_key)
         if not coords:
             continue
         site_lon, site_lat = coords
@@ -591,9 +660,9 @@ def _parse_cals_response(resp: requests.Response) -> tuple[int, list[dict[str, A
         if "response" in payload:
             return _parse_archhub_response(resp)
         # calspia.go.kr 직접 반환 구조 (items / list / data / resultList)
-        err_msg = str(payload.get("errMsg") or payload.get("errorMsg") or payload.get("message") or "").strip()
+        err_msg = str(payload.get("errMsg") or payload.get("errorMsg") or payload.get("resultMsg") or payload.get("message") or "").strip()
         result_code = str(payload.get("resultCode") or payload.get("code") or "").strip()
-        if result_code and result_code not in ("00", "200", "0", "OK", "SUCCESS"):
+        if not _is_api_success(result_code, err_msg):
             return 0, [], f"resultCode={result_code}, msg={err_msg}"
         items_raw = (
             payload.get("items")
@@ -693,6 +762,7 @@ def build_sites_from_road_occupancy(
     vworld_domain: str,
     max_distance_m: float,
     now_short: str,
+    kakao_key: str = "",
 ) -> list[dict[str, Any]]:
     """도로점용·굴착 허가 건의 좌표를 조회해 학교 경계 150m 이내 건을 '도로굴착' 포맷으로 변환합니다."""
     sites: list[dict[str, Any]] = []
@@ -709,7 +779,7 @@ def build_sites_from_road_occupancy(
         if not (site_lat and site_lon):
             if not addr:
                 continue
-            coords = geocode_address(addr, vworld_key, addr_type="ROAD")
+            coords = geocode_address(addr, vworld_key, addr_type="ROAD", kakao_key=kakao_key)
             if not coords:
                 continue
             site_lon, site_lat = coords
@@ -1081,6 +1151,7 @@ def main() -> None:
 
     data_go_kr_key = os.getenv("DATA_GO_KR_KEY", "")
     cals_api_key = os.getenv("CALS_API_KEY", "")
+    kakao_key = os.getenv("KAKAO_REST_API_KEY", "")
     vworld_key = os.getenv("VWORLD_API_KEY", "")
     vworld_domain = os.getenv("VWORLD_DOMAIN", "http://localhost")
     schoolinfo_key = os.getenv("SCHOOLINFO_API_KEY", "")
@@ -1123,12 +1194,13 @@ def main() -> None:
     elif (data_go_kr_key or cals_api_key) and school_configs:
         print(
             f"[INFO] 실데이터 조회 모드 (DATA_GO_KR_KEY={'ON' if data_go_kr_key else 'OFF'}, "
-            f"CALS_API_KEY={'ON' if cals_api_key else 'OFF'}, 대상 학교 {len(school_configs)}곳)"
+            f"CALS_API_KEY={'ON' if cals_api_key else 'OFF'}, "
+            f"KAKAO_REST_API_KEY={'ON' if kakao_key else 'OFF'}, 대상 학교 {len(school_configs)}곳)"
         )
         if not cals_api_key:
             print("[INFO] CALS_API_KEY 미설정 — 건설CALS 도로점용허가 조회 건너뜀")
-        if not vworld_key:
-            print("[INFO] VWORLD_API_KEY 미설정 — 주소 지오코딩은 Nominatim 폴백으로 진행합니다.")
+        if not kakao_key and not vworld_key:
+            print("[INFO] KAKAO_REST_API_KEY·VWORLD_API_KEY 미설정 — 주소 지오코딩은 Nominatim 폴백으로 진행합니다.")
         for cfg in school_configs:
             meta = fetch_schoolinfo_metadata(cfg, schoolinfo_key)
             school_name = meta.get("name") or cfg["name"]
@@ -1137,7 +1209,7 @@ def main() -> None:
             lat = float(meta.get("lat") or cfg.get("lat") or 0.0)
 
             if not (lon and lat):
-                geocoded = geocode_address(cfg.get("parcelAddress") or school_addr, vworld_key)
+                geocoded = geocode_address(cfg.get("parcelAddress") or school_addr, vworld_key, kakao_key=kakao_key)
                 if geocoded:
                     lon, lat = geocoded
 
@@ -1176,6 +1248,7 @@ def main() -> None:
                 vworld_domain=vworld_domain,
                 max_distance_m=args.max_distance,
                 now_short=now_short,
+                kakao_key=kakao_key,
             )
 
             # 건설CALS 도로점용허가내용 목록 API 조회 및 150m 이내 '도로굴착' 병합 (CALS_API_KEY 없을 시 건너뜀)
@@ -1193,6 +1266,7 @@ def main() -> None:
                     vworld_domain=vworld_domain,
                     max_distance_m=args.max_distance,
                     now_short=now_short,
+                    kakao_key=kakao_key,
                 )
             else:
                 road_sites = []
