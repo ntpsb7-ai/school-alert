@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import smtplib
@@ -179,14 +180,34 @@ def fetch_schoolinfo_metadata(school_cfg: dict[str, Any], api_key: str) -> dict[
 
 
 # ---------------------------------------------------------------------------
-# 2. 브이월드(V-World) Geocoder & WFS 연속지적도
+# 2. 브이월드(V-World) Geocoder & WFS 연속지적도 (Circuit Breaker + 5초 타임아웃)
 # ---------------------------------------------------------------------------
+_VWORLD_WFS_FAIL_COUNT = 0
+_VWORLD_WFS_DISABLED = False
+_VWORLD_GEO_FAIL_COUNT = 0
+_VWORLD_GEO_DISABLED = False
+
+
+def haversine_distance_m(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
+    """두 위·경도(WGS84) 좌표 간 직선거리(m)를 빠르게 계산합니다 (사전 필터링용)."""
+    r = 6371000.0
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2
+    return 2.0 * r * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
+
 def vworld_geocode(address: str, api_key: str, addr_type: str = "PARCEL") -> tuple[float, float] | None:
-    """브이월드 Geocoder 2.0으로 주소를 (lon, lat) 위경도 좌표로 변환합니다."""
-    if not (api_key and address):
+    """브이월드 Geocoder 2.0으로 주소를 (lon, lat) 위경도 좌표로 변환합니다 (5초 타임아웃 · 2회 실패 시 자동 차단)."""
+    global _VWORLD_GEO_FAIL_COUNT, _VWORLD_GEO_DISABLED
+    if not (api_key and address) or _VWORLD_GEO_DISABLED:
         return None
     url = "https://api.vworld.kr/req/address"
     for try_type in ([addr_type] + (["ROAD"] if addr_type != "ROAD" else ["PARCEL"])):
+        if _VWORLD_GEO_DISABLED:
+            return None
         params = {
             "service": "address",
             "request": "getCoord",
@@ -197,14 +218,20 @@ def vworld_geocode(address: str, api_key: str, addr_type: str = "PARCEL") -> tup
             "key": api_key,
         }
         try:
-            resp = requests.get(url, params=params, timeout=15)
+            resp = requests.get(url, params=params, timeout=5)
             resp.raise_for_status()
+            _VWORLD_GEO_FAIL_COUNT = 0
             data = resp.json().get("response", {})
             if data.get("status") == "OK":
                 pt = data["result"]["point"]
                 return float(pt["x"]), float(pt["y"])
         except Exception as exc:
+            _VWORLD_GEO_FAIL_COUNT += 1
             print(f"[WARN] 브이월드 지오코딩 실패 ({address}, {try_type}): {exc}")
+            if _VWORLD_GEO_FAIL_COUNT >= 2:
+                _VWORLD_GEO_DISABLED = True
+                print("[INFO] 브이월드 지오코딩 연속 2회 실패 — 남은 실행 동안 브이월드 지오코딩을 생략합니다.")
+                return None
     return None
 
 
@@ -215,8 +242,9 @@ def vworld_wfs_cadastral_polygon(
     pnu: str | None = None,
     domain: str = "http://localhost",
 ) -> dict | None:
-    """브이월드 WFS 연속지적도(부번/본번)에서 좌표 또는 PNU에 해당하는 필지 경계(GeoJSON)를 조회합니다."""
-    if not api_key:
+    """브이월드 WFS 연속지적도(부번/본번)에서 필지 경계(GeoJSON)를 조회합니다 (5초 타임아웃 · 2회 실패 시 자동 차단)."""
+    global _VWORLD_WFS_FAIL_COUNT, _VWORLD_WFS_DISABLED
+    if not api_key or _VWORLD_WFS_DISABLED:
         return None
 
     delta = 0.0012
@@ -226,6 +254,8 @@ def vworld_wfs_cadastral_polygon(
 
     matched_geoms = []
     for typename in ("lp_pa_cbnd_bubun", "lp_pa_cbnd_bonbun"):
+        if _VWORLD_WFS_DISABLED:
+            return None
         params = {
             "SERVICE": "WFS",
             "VERSION": "1.1.0",
@@ -239,8 +269,9 @@ def vworld_wfs_cadastral_polygon(
             "DOMAIN": domain,
         }
         try:
-            resp = requests.get(url, params=params, timeout=20)
+            resp = requests.get(url, params=params, timeout=5)
             resp.raise_for_status()
+            _VWORLD_WFS_FAIL_COUNT = 0
             fc = resp.json()
             features = fc.get("features", [])
             for feat in features:
@@ -257,7 +288,12 @@ def vworld_wfs_cadastral_polygon(
             if matched_geoms:
                 break
         except Exception as exc:
+            _VWORLD_WFS_FAIL_COUNT += 1
             print(f"[WARN] 브이월드 WFS 조회 실패 ({typename}): {exc}")
+            if _VWORLD_WFS_FAIL_COUNT >= 2:
+                _VWORLD_WFS_DISABLED = True
+                print("[INFO] 브이월드 WFS 연속 2회 실패 — 남은 실행 동안 WFS 조회를 생략하고 기본 필지 경계를 사용합니다.")
+                return None
 
     if matched_geoms:
         return mapping(unary_union(matched_geoms))
@@ -322,7 +358,7 @@ def geocode_address(
     addr_type: str = "PARCEL",
     kakao_key: str = "",
 ) -> tuple[float, float] | None:
-    """카카오(최우선) → 브이월드 → Nominatim 순으로 주소를 (lon, lat) 변환합니다."""
+    """카카오(최우선) → (카카오 키 없을 시 브이월드) → Nominatim 순으로 주소를 (lon, lat) 변환합니다."""
     addr = (address or "").strip()
     if not addr:
         return None
@@ -333,7 +369,9 @@ def geocode_address(
         if res:
             _GEOCODE_CACHE[addr] = res
             return res
-    if vworld_key:
+        # 카카오 키가 설정된 환경(GitHub Actions 등)에서는 해외 차단/지연이 잦은 브이월드 재시도를 생략합니다.
+        return nominatim_geocode(addr)
+    if vworld_key and not _VWORLD_GEO_DISABLED:
         res = vworld_geocode(addr, vworld_key, addr_type=addr_type)
         if res:
             _GEOCODE_CACHE[addr] = res
@@ -546,7 +584,11 @@ def build_sites_from_archhub(
     now_short: str,
     kakao_key: str = "",
 ) -> list[dict[str, Any]]:
-    """건축HUB 인허가 목록을 지오코딩·지적도 매칭·거리 계산 후 실제 지도(Leaflet) 포맷으로 변환합니다."""
+    """건축HUB 인허가 목록을 지오코딩·300m 사전필터·지적도 매칭·거리 계산 후 실제 지도(Leaflet) 포맷으로 변환합니다."""
+    school_center = shape(school_geojson).centroid
+    school_lon, school_lat = school_center.x, school_center.y
+    prefilter_m = max(300.0, max_distance_m + 150.0)
+
     sites: list[dict[str, Any]] = []
     for idx, item in enumerate(permits, start=1):
         plat_plc = (item.get("platPlc") or "").strip()
@@ -558,6 +600,10 @@ def build_sites_from_archhub(
         if not coords:
             continue
         site_lon, site_lat = coords
+
+        # 1차 직선거리(하버사인) 사전 필터링: 300m 초과는 WFS·정밀 경계 계산 없이 즉시 스킵
+        if haversine_distance_m(school_lon, school_lat, site_lon, site_lat) > prefilter_m:
+            continue
 
         site_geojson = vworld_wfs_cadastral_polygon(site_lon, site_lat, vworld_key, domain=vworld_domain) if vworld_key else None
         if not site_geojson:
@@ -764,7 +810,11 @@ def build_sites_from_road_occupancy(
     now_short: str,
     kakao_key: str = "",
 ) -> list[dict[str, Any]]:
-    """도로점용·굴착 허가 건의 좌표를 조회해 학교 경계 150m 이내 건을 '도로굴착' 포맷으로 변환합니다."""
+    """도로점용·굴착 허가 건의 좌표를 조회해 300m 사전필터 후 학교 경계 150m 이내 건을 '도로굴착' 포맷으로 변환합니다."""
+    school_center = shape(school_geojson).centroid
+    school_lon, school_lat = school_center.x, school_center.y
+    prefilter_m = max(300.0, max_distance_m + 150.0)
+
     sites: list[dict[str, Any]] = []
     for idx, item in enumerate(permits, start=1):
         addr = ""
@@ -783,6 +833,10 @@ def build_sites_from_road_occupancy(
             if not coords:
                 continue
             site_lon, site_lat = coords
+
+        # 1차 직선거리(하버사인) 사전 필터링: 300m 초과는 WFS·정밀 경계 계산 없이 즉시 스킵
+        if haversine_distance_m(school_lon, school_lat, site_lon, site_lat) > prefilter_m:
+            continue
 
         site_geojson = vworld_wfs_cadastral_polygon(site_lon, site_lat, vworld_key, domain=vworld_domain) if vworld_key else None
         if not site_geojson:
