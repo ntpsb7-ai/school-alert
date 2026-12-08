@@ -620,10 +620,13 @@ def build_sites_from_archhub(
         floors = f"지상 {grnd}층" + (f" / 지하 {ugrnd}층" if ugrnd > 0 else "")
 
         arch_gb = (item.get("archGbCdNm") or "신축공사").strip()
-        stcns_day = _fmt_yyyymmdd(item.get("realStcnsDay") or item.get("stcnsDay") or item.get("stcnsSchedDay"))
+        raw_real_stcns = _clean_date8(item.get("realStcnsDay"))
+        raw_stcns = _clean_date8(item.get("stcnsDay"))
+        has_started = bool(raw_real_stcns or raw_stcns)
+        stcns_day = _fmt_yyyymmdd(raw_real_stcns or raw_stcns or item.get("stcnsSchedDay"))
         pms_day = _fmt_yyyymmdd(item.get("archPmsDay") or item.get("pmsDay"))
         use_apr_day = _fmt_yyyymmdd(item.get("useAprDay"))
-        status = "착공신고 완료" if _clean_date8(item.get("realStcnsDay") or item.get("stcnsDay")) else ("건축허가 승인" if pms_day else "인허가 접수")
+        status = "착공신고 완료" if has_started else ("건축허가(착공 전)" if pms_day else "인허가 접수")
         period = f"{stcns_day or pms_day or '착공예정'} ~ {use_apr_day or '준공예정'}"
 
         contractor = (item.get("cnstrctNm") or item.get("bldrNm") or "").strip() or "미등록 (착공신고서 확인 필요)"
@@ -638,6 +641,11 @@ def build_sites_from_archhub(
                 "address": plat_plc,
                 "type": arch_gb,
                 "status": status,
+                "hasStarted": has_started,
+                "realStcnsDay": raw_real_stcns,
+                "stcnsDay": raw_stcns,
+                "stcnsDate": _fmt_yyyymmdd(raw_real_stcns or raw_stcns),
+                "pmsDate": pms_day,
                 "contractor": contractor,
                 "siteManager": site_manager,
                 "contact": contact,
