@@ -572,182 +572,131 @@
           </button>
         </div>
 
-        <!-- Dedicated Screen A: Auto PDF/TXT Review (MOE 2024.11. Split-Screen) -->
+        <!-- Dedicated Screen A: Side-by-Side Visual Comparison Viewer (MOE 2024.11.) -->
         <div id="checklist-screen-auto" class="hidden bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-5">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
                 <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#2563EB] text-white text-sm font-bold">1</span>
-                <span>자동 검토 · 교육부 안내서(2024.11.) 1:1 비교</span>
+                <span>서류 비교 뷰어 · 교육부 안내서(2024.11.) 좌·우 대조</span>
               </h2>
               <p class="text-sm text-slate-600 mt-1">
-                시공사 안전성평가서(PDF 또는 TXT)를 업로드하면 별지 제1호~제9호 기준 서식·필수 첨부파일과 1:1로 대조하고, 타 현장 서류 혼입 여부를 자동 교차검증합니다.
+                좌측의 교육부 기준 서식·필수 첨부파일 안내와 우측에 올린 시공사 제출 PDF를 나란히 보며 직접 비교하세요.
               </p>
             </div>
             <span class="px-3 py-1 rounded-full text-sm font-semibold bg-blue-50 text-[#2563EB] border border-blue-200/80">
-              브라우저 로컬 분석 · 서버 미전송
+              브라우저 로컬 열람 · 서버 미전송
             </span>
           </div>
 
-          <input id="doc-review-file" type="file" accept=".pdf,.txt,application/pdf,text/plain" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-[#2563EB] hover:file:bg-blue-100 border border-slate-200 rounded-2xl p-2" />
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <input id="doc-review-file" type="file" accept=".pdf,.txt,application/pdf,text/plain" class="block flex-1 text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-[#2563EB] hover:file:bg-blue-100 border border-slate-200 rounded-2xl p-2" />
+            <span id="doc-review-meta" class="text-sm font-semibold text-slate-500 tabular-nums shrink-0">PDF 파일을 선택해 주세요</span>
+          </div>
 
-          <div id="doc-review-result" class="hidden space-y-5 pt-4 border-t border-slate-200/80">
-            <!-- Overall Summary Row -->
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex flex-wrap items-center gap-2.5">
-                <span id="doc-review-status-badge" class="px-3.5 py-1.5 rounded-full text-sm font-bold"></span>
-                <span id="doc-review-summary-counts" class="text-sm font-semibold text-slate-700 tabular-nums"></span>
-              </div>
-              <span id="doc-review-meta" class="text-sm text-slate-500 tabular-nums"></span>
+          <!-- Form 1~9 Selection Tab Bar -->
+          <div class="space-y-2 pt-3 border-t border-slate-200/80">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-bold text-slate-800">좌측 기준 서식 선택 (별지 제1호 ~ 제9호)</span>
+              <span class="text-sm text-slate-500">별지를 선택하면 좌측 기준 서식과 필수 첨부파일이 전환됩니다</span>
             </div>
+            <div id="moe-form-tabs" class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2"></div>
+          </div>
 
-            <!-- Cross-Site Contamination Alert Banner -->
-            <div id="cross-site-alert-banner" class="hidden rounded-2xl moe-red-box p-4 space-y-2.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2 text-rose-800 font-extrabold text-base">
-                  <span>🚨</span>
-                  <span id="cross-site-alert-title">타 현장 서류 혼입 의심 발견</span>
+          <!-- Split-Screen 1:1 Visual Comparison -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <!-- LEFT PANEL: MOE Reference Form & Required Attachments -->
+            <div id="moe-left-panel" class="xl:col-span-6 rounded-3xl border border-blue-200/90 bg-[#F8FAFF] p-4 sm:p-5 space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-blue-200/70">
+                <div>
+                  <div class="text-sm font-bold text-[#2563EB]">기준 서류 · 교육부 안내서 (2024.11.)</div>
+                  <h3 id="moe-left-form-title" class="text-lg font-extrabold text-slate-900 mt-0.5">별지 제1호서식</h3>
                 </div>
-                <span class="text-sm font-semibold text-rose-700">클릭 시 해당 페이지로 즉시 이동</span>
-              </div>
-              <p id="cross-site-alert-desc" class="text-sm text-rose-900 leading-relaxed"></p>
-              <div id="cross-site-chips" class="flex flex-wrap gap-2"></div>
-            </div>
-
-            <!-- Form 1~9 Selection Tab Bar -->
-            <div class="space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-sm font-bold text-slate-800">별지 제1호 ~ 제9호 1:1 대조 선택</span>
-                <div class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>충족</span>
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>부분충족</span>
-                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>미충족/혼입의심</span>
-                </div>
-              </div>
-              <div id="moe-form-tabs" class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2"></div>
-            </div>
-
-            <!-- Split-Screen 1:1 Comparison -->
-            <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-              <!-- LEFT PANEL: MOE Reference Form & Required Attachments -->
-              <div id="moe-left-panel" class="xl:col-span-6 rounded-3xl border border-blue-200/90 bg-[#F8FAFF] p-4 sm:p-5 space-y-4">
-                <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-blue-200/70">
-                  <div>
-                    <div class="text-sm font-bold text-[#2563EB]">기준 서류 · 교육부 안내서 (2024.11.)</div>
-                    <h3 id="moe-left-form-title" class="text-lg font-extrabold text-slate-900 mt-0.5">별지 제1호서식</h3>
-                  </div>
-                  <span id="moe-left-guide-page" class="px-3 py-1 rounded-full text-sm font-bold bg-white text-blue-800 border border-blue-200 tabular-nums">안내서 p.140</span>
-                </div>
-
-                <!-- Reference Image + Attachment Example Switcher -->
-                <div id="moe-left-img-wrap" class="hidden rounded-2xl overflow-hidden border border-blue-200 bg-white p-2.5 space-y-2">
-                  <div id="moe-left-img-tabs" class="flex flex-wrap gap-1.5"></div>
-                  <img id="moe-left-form-img" src="" alt="교육부 기준 서식" class="w-full h-auto rounded-xl object-contain" />
-                </div>
-
-                <!-- Structured Official Form Blueprint: Required Fields -->
-                <div class="rounded-2xl bg-white border border-slate-200/90 p-4 space-y-2.5">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                      <i data-lucide="file-check-2" class="w-4 h-4 text-[#2563EB]"></i>
-                      <span>필수 기재란 기준</span>
-                    </div>
-                    <span id="moe-left-fields-stat" class="text-sm font-bold text-slate-600 tabular-nums"></span>
-                  </div>
-                  <div id="moe-left-fields" class="space-y-2"></div>
-                </div>
-
-                <!-- Structured Official Form Blueprint: Required Attachments -->
-                <div class="rounded-2xl bg-white border border-slate-200/90 p-4 space-y-2.5">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                      <i data-lucide="paperclip" class="w-4 h-4 text-[#2563EB]"></i>
-                      <span>관련 필수 첨부파일 목록</span>
-                    </div>
-                    <span id="moe-left-attach-stat" class="text-sm font-bold text-slate-600 tabular-nums"></span>
-                  </div>
-                  <div id="moe-left-attachments" class="space-y-2"></div>
-                </div>
+                <span id="moe-left-guide-page" class="px-3 py-1 rounded-full text-sm font-bold bg-white text-blue-800 border border-blue-200 tabular-nums">안내서 p.140</span>
               </div>
 
-              <!-- RIGHT PANEL: Contractor Uploaded PDF Viewer + Red Callouts -->
-              <div id="moe-right-panel" class="xl:col-span-6 rounded-3xl border border-slate-200/90 bg-slate-50/70 p-4 sm:p-5 space-y-4">
-                <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200/80">
-                  <div>
-                    <div class="text-sm font-bold text-slate-600">시공사 제출 서류 · 업로드 문서</div>
-                    <h3 id="moe-right-viewer-title" class="text-lg font-extrabold text-slate-900 mt-0.5">제출 PDF 페이지 보기</h3>
-                  </div>
-                  <span id="moe-right-match-badge" class="px-3 py-1 rounded-full text-sm font-bold bg-white border border-slate-200 text-slate-700 tabular-nums">자동 매칭 대기</span>
-                </div>
+              <!-- Reference Image + Attachment Example Switcher -->
+              <div id="moe-left-img-wrap" class="hidden rounded-2xl overflow-hidden border border-blue-200 bg-white p-2.5 space-y-2">
+                <div id="moe-left-img-tabs" class="flex flex-wrap gap-1.5"></div>
+                <img id="moe-left-form-img" src="" alt="교육부 기준 서식" class="w-full h-auto rounded-xl object-contain" />
+              </div>
 
-                <!-- Pagination Controls -->
-                <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-slate-200 px-3 py-2">
-                  <div class="flex items-center gap-2">
-                    <button id="btn-pdf-prev" type="button" class="px-3 py-1.5 rounded-xl text-sm font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition">
-                      ◀ 이전 쪽
-                    </button>
-                    <span id="pdf-page-indicator" class="px-2.5 py-1 text-sm font-extrabold text-slate-900 tabular-nums">0 / 0쪽</span>
-                    <button id="btn-pdf-next" type="button" class="px-3 py-1.5 rounded-xl text-sm font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition">
-                      다음 쪽 ▶
-                    </button>
-                  </div>
-                  <button id="btn-pdf-jump-matched" type="button" class="hidden px-3 py-1.5 rounded-xl text-sm font-semibold bg-blue-50 text-[#2563EB] hover:bg-blue-100 transition">
-                    매칭 쪽으로 이동
-                  </button>
-                </div>
-
-                <!-- Missing Form Warning Card -->
-                <div id="pdf-missing-card" class="hidden rounded-2xl moe-red-box p-5 text-center space-y-2.5">
-                  <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-rose-100 text-rose-700 mx-auto">
-                    <i data-lucide="file-warning" class="w-6 h-6"></i>
-                  </div>
-                  <div class="text-base font-extrabold text-rose-800">미제출 (누락 의심)</div>
-                  <p id="pdf-missing-card-desc" class="text-sm text-rose-900 leading-relaxed">
-                    업로드된 문서에서 해당 별지 서식과 일치하는 페이지를 찾지 못했습니다.
-                  </p>
-                  <button id="btn-pdf-view-anyway" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold bg-white border border-rose-300 text-rose-800 hover:bg-rose-50 transition">
-                    <span>업로드 문서 1쪽부터 직접 확인</span>
-                  </button>
-                </div>
-
-                <!-- PDF.js Canvas Container -->
-                <div id="pdf-canvas-wrap" class="relative rounded-2xl border border-slate-200 bg-white overflow-hidden min-h-[340px] flex items-center justify-center p-2">
-                  <canvas id="pdf-viewer-canvas" class="max-w-full h-auto block"></canvas>
-                </div>
-
-                <!-- TXT Preview Container (when .txt file uploaded) -->
-                <div id="txt-preview-box" class="hidden rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
-                  <div class="text-sm font-bold text-slate-700">업로드 텍스트 구간 미리보기</div>
-                  <pre id="txt-preview-content" class="text-sm text-slate-800 whitespace-pre-wrap break-words max-h-[360px] overflow-y-auto leading-relaxed font-sans"></pre>
-                </div>
-
-                <!-- Synced Red Highlight Boxes (matching Left Blue ①②③...) -->
-                <div class="space-y-2.5">
+              <!-- Structured Official Form Guide: Required Fields -->
+              <div class="rounded-2xl bg-white border border-slate-200/90 p-4 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
                   <div class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                    <i data-lucide="alert-octagon" class="w-4 h-4 text-rose-600"></i>
-                    <span>누락 · 미첨부 · 혼입 의심 지적 사항 (좌측 번호 연동)</span>
+                    <i data-lucide="file-check-2" class="w-4 h-4 text-[#2563EB]"></i>
+                    <span>필수 기재란 안내</span>
                   </div>
-                  <div id="moe-right-callouts" class="space-y-2"></div>
+                  <span id="moe-left-fields-count" class="text-sm font-semibold text-slate-500 tabular-nums"></span>
                 </div>
+                <div id="moe-left-fields" class="space-y-2"></div>
+              </div>
+
+              <!-- Structured Official Form Guide: Required Attachments -->
+              <div class="rounded-2xl bg-white border border-slate-200/90 p-4 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="paperclip" class="w-4 h-4 text-[#2563EB]"></i>
+                    <span>관련 필수 첨부파일 목록 (구비서류)</span>
+                  </div>
+                  <span id="moe-left-attach-count" class="text-sm font-semibold text-slate-500 tabular-nums"></span>
+                </div>
+                <div id="moe-left-attachments" class="space-y-2"></div>
               </div>
             </div>
 
-            <!-- K-Edufine Auto-Generated Official Document Box -->
-            <div class="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span id="doc-review-edufine-label" class="text-sm font-bold text-indigo-950">K-에듀파인 공문용 복사 문구</span>
-                <div class="flex flex-wrap items-center gap-2">
-                  <button id="btn-open-auto-form11-modal" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold bg-white border border-indigo-300 text-indigo-800 hover:bg-indigo-100 transition">
-                    <i data-lucide="file-pen-line" class="w-4 h-4"></i>
-                    <span>공문 모달에서 편집</span>
+            <!-- RIGHT PANEL: Contractor Submitted PDF Dedicated Viewer -->
+            <div id="moe-right-panel" class="xl:col-span-6 rounded-3xl border border-slate-200/90 bg-slate-50/70 p-4 sm:p-5 space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200/80">
+                <div>
+                  <div class="text-sm font-bold text-slate-600">시공사 제출 서류 · PDF 뷰어</div>
+                  <h3 id="moe-right-viewer-title" class="text-lg font-extrabold text-slate-900 mt-0.5">제출 PDF 직접 확인</h3>
+                </div>
+                <span id="moe-right-file-badge" class="px-3 py-1 rounded-full text-sm font-bold bg-white border border-slate-200 text-slate-600 tabular-nums">파일 대기 중</span>
+              </div>
+
+              <!-- Pagination & Direct Page Jump Bar -->
+              <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-slate-200 px-3 py-2.5">
+                <div class="flex items-center gap-2">
+                  <button id="btn-pdf-prev" type="button" disabled class="px-3 py-1.5 rounded-xl text-sm font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                    ◀ 이전 쪽
                   </button>
-                  <button id="btn-copy-edufine" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-semibold bg-[#2563EB] text-white hover:bg-blue-700 transition">
-                    <i data-lucide="copy" class="w-4 h-4"></i>
-                    <span id="btn-copy-edufine-text">공문 문구 복사</span>
+                  <span id="pdf-page-indicator" class="px-2.5 py-1 text-sm font-extrabold text-slate-900 tabular-nums">0 / 0쪽</span>
+                  <button id="btn-pdf-next" type="button" disabled class="px-3 py-1.5 rounded-xl text-sm font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                    다음 쪽 ▶
+                  </button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <label for="pdf-page-jump-input" class="text-sm font-semibold text-slate-600">바로 이동</label>
+                  <input id="pdf-page-jump-input" type="number" min="1" placeholder="쪽수" disabled class="w-20 text-sm text-center font-semibold bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-40 tabular-nums" />
+                  <button id="btn-pdf-page-jump" type="button" disabled class="px-3 py-1.5 rounded-xl text-sm font-semibold bg-[#0F2544] text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                    이동
                   </button>
                 </div>
               </div>
-              <textarea id="doc-review-edufine-text" rows="10" readonly class="w-full text-sm bg-white border border-indigo-200 rounded-xl p-3 text-slate-800 leading-relaxed focus:outline-none"></textarea>
+
+              <!-- Empty State (before PDF upload) -->
+              <div id="pdf-empty-placeholder" class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center space-y-2">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-50 text-[#2563EB] mx-auto">
+                  <i data-lucide="file-up" class="w-6 h-6"></i>
+                </div>
+                <div class="text-base font-bold text-slate-800">시공사 제출 PDF를 선택해 주세요</div>
+                <p class="text-sm text-slate-500">
+                  파일을 올리면 1쪽부터 깨끗하게 표시되며, 위 버튼으로 자유롭게 넘겨보며 좌측 기준 서식과 비교할 수 있습니다.
+                </p>
+              </div>
+
+              <!-- PDF.js Canvas Container -->
+              <div id="pdf-canvas-wrap" class="hidden relative rounded-2xl border border-slate-200 bg-white overflow-hidden min-h-[420px] flex items-center justify-center p-2">
+                <canvas id="pdf-viewer-canvas" class="max-w-full h-auto block"></canvas>
+              </div>
+
+              <!-- TXT Preview Container (when .txt file uploaded) -->
+              <div id="txt-preview-box" class="hidden rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
+                <div class="text-sm font-bold text-slate-700">업로드 텍스트 보기</div>
+                <pre id="txt-preview-content" class="text-sm text-slate-800 whitespace-pre-wrap break-words max-h-[520px] overflow-y-auto leading-relaxed font-sans"></pre>
+              </div>
             </div>
           </div>
         </div>
@@ -1919,6 +1868,7 @@
         screenManual.classList.add("hidden");
         officialSection.classList.remove("hidden");
         oppositeLabel.textContent = "직접 체크 검토로 전환 →";
+        selectMoeFormTab(autoReviewState.activeFormNum || 1);
       } else {
         chooser.classList.add("hidden");
         topbar.classList.remove("hidden");
@@ -2103,21 +2053,6 @@
     }
 
     // --- 교육부 「교육시설 안전성평가 안내서(2024.11.)」 별지 제1호~제9호 기준 스펙 ---
-    const CIRCLED_NUMS = ["①","②","③","④","⑤","⑥","⑦","⑧","⑨","⑩","⑪","⑫","⑬","⑭","⑮","⑯","⑰","⑱","⑲","⑳"];
-    function toCircledNum(n) {
-      return CIRCLED_NUMS[n - 1] || `(${n})`;
-    }
-
-    function compactStr(str) {
-      return (str || "").normalize("NFC").replace(/\s+/g, "");
-    }
-
-    function normalizeSpacedKorean(str) {
-      // Join runs of 3+ single Hangul syllables separated by spaces (e.g. "서 울 보 광 초 등 학 교" -> "서울보광초등학교")
-      // while leaving normal multi-syllable words ("서울특별시 용산구 이태원동") untouched.
-      return (str || "").replace(/([가-힣](?:\s+[가-힣]){2,})(?![가-힣])/g, match => match.replace(/\s+/g, ""));
-    }
-
     const MOE_FORMS_SPEC = [
       {
         num: 1,
@@ -2353,296 +2288,68 @@
       isTxtMode: false,
       pdfDoc: null,
       totalPages: 0,
-      pagesText: [],
-      pagesHeaderText: [],
-      pagesCompactText: [],
-      pagesHeaderCompact: [],
-      formResults: {},
+      txtPages: [],
       activeFormNum: 1,
       currentPdfPage: 1,
-      crossSiteIssues: [],
       renderTask: null
     };
 
-    async function extractDocumentPages(file) {
+    async function loadContractorFile(file) {
+      const emptyEl = document.getElementById("pdf-empty-placeholder");
+      const metaEl = document.getElementById("doc-review-meta");
+      const badgeEl = document.getElementById("moe-right-file-badge");
+      const titleEl = document.getElementById("moe-right-viewer-title");
+
       if (file.name.toLowerCase().endsWith(".txt") || file.type === "text/plain") {
         const raw = await file.text();
-        const chunks = raw.split(/(?=(?:■\s*교육시설|\[별지\s*제\s*[1-9]\s*호|\f))/).map(s => s.trim()).filter(Boolean);
-        const pagesText = chunks.length > 0 ? chunks : [raw];
-        const pagesHeaderText = pagesText.map(t => t.replace(/\s+/g, " ").slice(0, 360));
-        const pagesCompactText = pagesText.map(t => compactStr(t));
-        const pagesHeaderCompact = pagesHeaderText.map(t => compactStr(t));
-        return {
-          isTxtMode: true,
-          pdfDoc: null,
-          totalPages: pagesText.length,
-          pagesText,
-          pagesHeaderText,
-          pagesCompactText,
-          pagesHeaderCompact
-        };
-      }
-      if (!window.pdfjsLib) {
-        throw new Error("PDF 분석 라이브러리를 불러오지 못했습니다.");
-      }
-      const buffer = await file.arrayBuffer();
-      const pdfDoc = await pdfjsLib.getDocument({
-        data: buffer,
-        cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/",
-        cMapPacked: true,
-        standardFontDataUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/"
-      }).promise;
-      const pagesText = [];
-      const pagesHeaderText = [];
-      const pagesCompactText = [];
-      const pagesHeaderCompact = [];
-      for (let p = 1; p <= pdfDoc.numPages; p++) {
-        const page = await pdfDoc.getPage(p);
-        const content = await page.getTextContent();
-        const text = content.items.map(i => i.str || "").join(" ").normalize("NFC").replace(/\s+/g, " ").trim();
-        const header = text.slice(0, 360);
-        pagesText.push(text);
-        pagesHeaderText.push(header);
-        pagesCompactText.push(compactStr(text));
-        pagesHeaderCompact.push(compactStr(header));
-      }
-      return {
-        isTxtMode: false,
-        pdfDoc,
-        totalPages: pdfDoc.numPages,
-        pagesText,
-        pagesHeaderText,
-        pagesCompactText,
-        pagesHeaderCompact
-      };
-    }
-
-    function isLikelyTocPage(pageText, headerCompact, pageCompact) {
-      const compactHead = headerCompact || compactStr((pageText || "").slice(0, 360));
-      const compactBody = pageCompact || compactStr(pageText || "");
-      const hasTocWord = /(?:목차|차례|tableofcontents)/i.test(compactHead);
-      // 별지 제1호 본문 키워드(별지 제1호, 안전성평가 결과보고서, 신청인, 개인정보 수집 등)가 포함된 실제 서식은 목차 오탐 방지
-      const hasFormBodyKeyword =
-        compactBody.includes("별지제1호") ||
-        compactBody.includes("안전성평가결과보고서") ||
-        compactBody.includes("신청인") ||
-        compactBody.includes("개인정보수집");
-      if (!hasTocWord && hasFormBodyKeyword) {
-        return false;
-      }
-      const formMatches = new Set();
-      const re = /제([1-9])호/g;
-      let m;
-      while ((m = re.exec(compactBody)) !== null) formMatches.add(m[1]);
-      return (hasTocWord && formMatches.size >= 4) || formMatches.size >= 6;
-    }
-
-    function matchFormToPages(spec, pagesText, pagesHeaderText, pagesCompactText, pagesHeaderCompact) {
-      const formNum = spec.num;
-      const directCompact = `별지제${formNum}호`;
-      const directFormCompact = `별지제${formNum}호서식`;
-      const combinedHeaderCompactRe = new RegExp(`별지[^\\]]*제${formNum}호`);
-      let bestPage = null;
-      let bestScore = 0;
-      const matchedPages = [];
-      const pageScores = [];
-
-      for (let i = 0; i < pagesText.length; i++) {
-        const pNum = i + 1;
-        const body = pagesText[i] || "";
-        const compactHead = (pagesHeaderCompact && pagesHeaderCompact[i]) || compactStr((pagesHeaderText && pagesHeaderText[i]) || body.slice(0, 360));
-        const compactBody = (pagesCompactText && pagesCompactText[i]) || compactStr(body);
-        let score = 0;
-
-        if (compactHead.includes(directFormCompact) || compactHead.includes(directCompact) || combinedHeaderCompactRe.test(compactHead)) {
-          score += 100;
-        } else if (compactBody.includes(directFormCompact) || compactBody.includes(directCompact)) {
-          score += 40;
+        const chunks = raw.split(/\f/).map(s => s.trim()).filter(Boolean);
+        autoReviewState.fileName = file.name;
+        autoReviewState.isTxtMode = true;
+        autoReviewState.pdfDoc = null;
+        autoReviewState.txtPages = chunks.length > 0 ? chunks : [raw];
+        autoReviewState.totalPages = autoReviewState.txtPages.length;
+        autoReviewState.currentPdfPage = 1;
+      } else {
+        if (!window.pdfjsLib) {
+          throw new Error("PDF 뷰어 라이브러리를 불러오지 못했습니다.");
         }
-
-        for (const kw of spec.titleKeywords) {
-          const ckw = compactStr(kw);
-          if (!ckw) continue;
-          if (compactHead.includes(ckw)) score += 35;
-          else if (compactBody.includes(ckw)) score += 12;
-        }
-
-        // Field keyword density boost (whitespace-insensitive)
-        let fieldHits = 0;
-        for (const f of spec.requiredFields) {
-          if (f.keywords.some(k => compactBody.includes(compactStr(k)))) fieldHits++;
-        }
-        score += fieldHits * 8;
-
-        // Penalize real TOC pages heavily, while exempting Form 1
-        if (isLikelyTocPage(body, compactHead, compactBody)) {
-          score -= 120;
-        }
-
-        pageScores.push({ pNum, score });
-        if (score > bestScore) {
-          bestScore = score;
-          bestPage = pNum;
-        }
+        const buffer = await file.arrayBuffer();
+        const pdfDoc = await pdfjsLib.getDocument({
+          data: buffer,
+          cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/",
+          cMapPacked: true,
+          standardFontDataUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/"
+        }).promise;
+        autoReviewState.fileName = file.name;
+        autoReviewState.isTxtMode = false;
+        autoReviewState.pdfDoc = pdfDoc;
+        autoReviewState.txtPages = [];
+        autoReviewState.totalPages = pdfDoc.numPages;
+        autoReviewState.currentPdfPage = 1;
       }
 
-      if (bestScore < 35) {
-        return { matchedPage: null, matchedPages: [], score: bestScore };
+      if (emptyEl) emptyEl.classList.add("hidden");
+      if (metaEl) metaEl.textContent = `${file.name} (총 ${autoReviewState.totalPages}쪽)`;
+      if (badgeEl) {
+        badgeEl.textContent = `총 ${autoReviewState.totalPages}쪽`;
+        badgeEl.className = "px-3 py-1 rounded-full text-sm font-bold bg-blue-100 text-blue-800 tabular-nums";
       }
-      const threshold = Math.max(45, bestScore - 35);
-      for (const ps of pageScores) {
-        if (ps.score >= threshold) matchedPages.push(ps.pNum);
+      if (titleEl) titleEl.textContent = file.name;
+
+      const jumpInput = document.getElementById("pdf-page-jump-input");
+      const jumpBtn = document.getElementById("btn-pdf-page-jump");
+      if (jumpInput) {
+        jumpInput.disabled = false;
+        jumpInput.max = String(autoReviewState.totalPages);
+        jumpInput.value = "1";
       }
-      if (matchedPages.length === 0 && bestPage) matchedPages.push(bestPage);
-      return { matchedPage: bestPage, matchedPages, score: bestScore };
-    }
+      if (jumpBtn) jumpBtn.disabled = false;
 
-    function guessPageDocLabel(pageText) {
-      const compactHead = compactStr((pageText || "").slice(0, 360));
-      const compactAll = compactStr(pageText || "");
-      const labelRules = [
-        ["재직증명서", /재직증명서/],
-        ["경력증명서", /경력증명서/],
-        ["자격증 사본", /자격증|기술사/],
-        ["석면조사서", /석면/],
-        ["지반조사보고서", /지반조사/],
-        ["해체계획서", /해체계획서|해체공사/],
-        ["흙막이 구조계산서", /흙막이|구조계산서/],
-        ["도로점용 허가서", /도로점용/],
-        ["비상연락망", /비상연락망/],
-        ["통학로 안전계획서", /통학로/],
-        ["별지 제1호 결과보고서", /별지제1호/],
-        ["별지 제2호 평가서", /별지제2호/],
-        ["별지 제3호 현황분석서", /별지제3호/],
-        ["별지 제4호 공사개요서", /별지제4호/]
-      ];
-      for (const [label, re] of labelRules) {
-        if (re.test(compactHead)) return label;
-      }
-      for (const [label, re] of labelRules) {
-        if (re.test(compactAll)) return label;
-      }
-      return "첨부 서류";
-    }
-
-    function detectCrossSiteIssues(pagesText, school, site) {
-      const issues = [];
-      const refSchool = (school && school.name ? school.name : "").trim();
-      const refSchoolCore = refSchool.replace(/^(서울|경기|인천|부산|대구|광주|대전|울산|세종)/, "").trim();
-      const refAddr = ((site && site.address) || (school && school.address) || "").trim();
-      const refContractor = (site && site.contractor && site.contractor !== "현장 확인 필요" && site.contractor !== "정보 없음" && site.contractor !== "-")
-        ? site.contractor.trim()
-        : "";
-
-      // Extract reference district/dong tokens from address (e.g., "용산구", "이태원동", "화성시")
-      const refGuMatch = refAddr.match(/([가-힣]{1,5}(?:구|군|시))/g) || [];
-      const refDongMatch = refAddr.match(/([가-힣0-9]{1,8}(?:동|읍|면))/g) || [];
-
-      const genericSchools = new Set(["○○초등학교", "OO초등학교", "00초등학교", "해당초등학교", "인근초등학교", "대상초등학교", "초등학교", "중학교", "고등학교", "유치원"]);
-
-      for (let i = 0; i < pagesText.length; i++) {
-        const pNum = i + 1;
-        const text = normalizeSpacedKorean(pagesText[i] || "");
-        const docLabel = guessPageDocLabel(text);
-        const pageFindings = [];
-
-        // 1) School name mismatch scan
-        const schoolMatches = text.match(/[가-힣A-Za-z0-9○O]{2,14}(?:초등학교|중학교|고등학교|유치원|특수학교)/g) || [];
-        const seenSchools = new Set();
-        for (const sm of schoolMatches) {
-          const clean = sm.trim();
-          if (seenSchools.has(clean)) continue;
-          seenSchools.add(clean);
-          if (genericSchools.has(clean) || /[○O0]{2}/.test(clean)) continue;
-          if (refSchool && (clean === refSchool || refSchool.includes(clean) || clean.includes(refSchoolCore))) continue;
-          pageFindings.push({
-            kind: "학교명 불일치",
-            found: clean,
-            detail: `기준(${refSchool || "선택 학교"})과 다른 학교명 '${clean}' 발견`
-          });
-        }
-
-        // 2) Address mismatch scan (시/구/동 pattern)
-        if (refGuMatch.length > 0) {
-          const addrRe = /(?:서울특별시|경기도|인천광역시|[가-힣]{2,4}시)\s+([가-힣]{1,5}(?:구|군))\s+([가-힣0-9]{1,8}(?:동|읍|면|로|길))/g;
-          let am;
-          const seenAddrs = new Set();
-          while ((am = addrRe.exec(text)) !== null) {
-            const fullAddr = am[0].trim();
-            const gu = am[1];
-            const dong = am[2];
-            if (seenAddrs.has(fullAddr)) continue;
-            seenAddrs.add(fullAddr);
-            // Ignore contractor head office addresses ("본사 소재지" / "소재지" right before it)
-            const ctxBefore = text.slice(Math.max(0, am.index - 22), am.index);
-            if (/본사|소재지|발주자|감리|설계|교육청|구청|시청/.test(ctxBefore)) continue;
-            const guMatchesRef = refGuMatch.some(rg => rg === gu);
-            const dongMatchesRef = refDongMatch.length === 0 || refDongMatch.some(rd => rd === dong) || /[로길]$/.test(dong);
-            if (!guMatchesRef || !dongMatchesRef) {
-              pageFindings.push({
-                kind: "주소 불일치",
-                found: fullAddr,
-                detail: `현장 주소(${refAddr})와 다른 주소 '${fullAddr}' 발견`
-              });
-            }
-          }
-        }
-
-        // 3) Contractor mismatch scan (if known)
-        if (refContractor) {
-          const refCorpCore = refContractor.replace(/\(주\)|주식회사|\s+/g, "");
-          const corpRe = /(?:\(주\)|주식회사)\s*([가-힣A-Za-z0-9]{2,12})/g;
-          let cm;
-          const seenCorps = new Set();
-          while ((cm = corpRe.exec(text)) !== null) {
-            const corpFull = cm[0].trim();
-            const corpCore = cm[1].trim();
-            if (seenCorps.has(corpCore)) continue;
-            seenCorps.add(corpCore);
-            if (/[○O0]{2}/.test(corpCore)) continue;
-            if (refCorpCore && (corpCore.includes(refCorpCore) || refCorpCore.includes(corpCore))) continue;
-            const ctxBefore = text.slice(Math.max(0, cm.index - 25), cm.index);
-            if (/감리|설계|발주|석면|지반|계측|폐기물|안전진단/.test(ctxBefore)) continue;
-            pageFindings.push({
-              kind: "시공사명 불일치",
-              found: corpFull,
-              detail: `기준 시공사(${refContractor})와 다른 업체명 '${corpFull}' 발견`
-            });
-          }
-        }
-
-        // 4) Outdated year scan (2018~2023), ignoring law/statute/guide citations
-        const yearRe = /\b(201[89]|202[0-3])\s*(?:년|\.)\s*(?:\d{1,2}\s*(?:월|\.)?)?/g;
-        let ym;
-        const seenYears = new Set();
-        while ((ym = yearRe.exec(text)) !== null) {
-          const yr = ym[1];
-          const snippet = text.slice(Math.max(0, ym.index - 24), Math.min(text.length, ym.index + 34));
-          if (/법률|시행령|고시|제\s*20\d{2}|안내서|기준|개정|KCS|취득|자격|입사|졸업|준공/.test(snippet)) continue;
-          if (seenYears.has(yr)) continue;
-          seenYears.add(yr);
-          pageFindings.push({
-            kind: "과거 연도 혼입 의심",
-            found: `${yr}년`,
-            detail: `과거 연도('${ym[0].trim()}') 기재 발견 — 타 현장 복붙 여부 확인 필요`
-          });
-        }
-
-        for (const f of pageFindings) {
-          issues.push({
-            page: pNum,
-            docLabel,
-            kind: f.kind,
-            found: f.found,
-            detail: f.detail
-          });
-        }
-      }
-
-      return issues;
+      await renderPdfPageToCanvas(1);
     }
 
     async function renderPdfPageToCanvas(pageNum) {
+      const emptyEl = document.getElementById("pdf-empty-placeholder");
       const canvasWrap = document.getElementById("pdf-canvas-wrap");
       const canvas = document.getElementById("pdf-viewer-canvas");
       const txtBox = document.getElementById("txt-preview-box");
@@ -2650,26 +2357,36 @@
       const indicator = document.getElementById("pdf-page-indicator");
       const btnPrev = document.getElementById("btn-pdf-prev");
       const btnNext = document.getElementById("btn-pdf-next");
+      const jumpInput = document.getElementById("pdf-page-jump-input");
 
       const total = autoReviewState.totalPages;
-      const safePage = Math.max(1, Math.min(total || 1, pageNum || 1));
+      if (total <= 0) {
+        indicator.textContent = "0 / 0쪽";
+        btnPrev.disabled = true;
+        btnNext.disabled = true;
+        return;
+      }
+
+      const safePage = Math.max(1, Math.min(total, pageNum || 1));
       autoReviewState.currentPdfPage = safePage;
 
-      indicator.textContent = total > 0 ? `${safePage} / ${total}쪽` : "0 / 0쪽";
+      indicator.textContent = `${safePage} / ${total}쪽`;
       btnPrev.disabled = safePage <= 1;
       btnNext.disabled = safePage >= total;
+      if (jumpInput) jumpInput.value = String(safePage);
+      if (emptyEl) emptyEl.classList.add("hidden");
 
       if (autoReviewState.isTxtMode) {
         canvasWrap.classList.add("hidden");
         txtBox.classList.remove("hidden");
-        txtContent.textContent = autoReviewState.pagesText[safePage - 1] || "(내용 없음)";
+        txtContent.textContent = autoReviewState.txtPages[safePage - 1] || "(내용 없음)";
         return;
       }
 
       txtBox.classList.add("hidden");
       canvasWrap.classList.remove("hidden");
 
-      if (!autoReviewState.pdfDoc || total === 0) return;
+      if (!autoReviewState.pdfDoc) return;
       try {
         if (autoReviewState.renderTask) {
           try { autoReviewState.renderTask.cancel(); } catch (e) {}
@@ -2702,20 +2419,10 @@
       if (!container) return;
 
       container.innerHTML = MOE_FORMS_SPEC.map(spec => {
-        const res = autoReviewState.formResults[spec.num] || { status: "missing" };
         const isActive = autoReviewState.activeFormNum === spec.num;
-        let badgeHtml = "";
-        if (res.status === "cross_site") {
-          badgeHtml = `<span class="px-2 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white">타현장 혼입의심</span>`;
-        } else if (res.status === "pass") {
-          badgeHtml = `<span class="px-2 py-0.5 rounded-full text-sm font-bold bg-emerald-100 text-emerald-800">충족</span>`;
-        } else if (res.status === "partial") {
-          badgeHtml = `<span class="px-2 py-0.5 rounded-full text-sm font-bold bg-amber-100 text-amber-800">부분충족</span>`;
-        } else if (res.status === "optional_na") {
-          badgeHtml = `<span class="px-2 py-0.5 rounded-full text-sm font-bold bg-slate-200 text-slate-700">해당 시</span>`;
-        } else {
-          badgeHtml = `<span class="px-2 py-0.5 rounded-full text-sm font-bold bg-rose-100 text-rose-700">미충족</span>`;
-        }
+        const tagHtml = spec.optional
+          ? `<span class="px-2 py-0.5 rounded-full text-sm font-semibold bg-slate-100 text-slate-600">해당 시</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-sm font-semibold bg-blue-100/80 text-blue-800">필수</span>`;
 
         const activeCls = isActive
           ? "border-[#2563EB] bg-blue-50/90 ring-2 ring-blue-500/30"
@@ -2725,7 +2432,7 @@
           <button type="button" data-form-num="${spec.num}" class="moe-form-tab-btn text-left rounded-2xl border p-2.5 transition flex flex-col gap-1.5 ${activeCls}">
             <div class="flex items-center justify-between gap-1">
               <span class="text-sm font-extrabold ${isActive ? "text-[#2563EB]" : "text-slate-900"}">${spec.formNo}</span>
-              ${badgeHtml}
+              ${tagHtml}
             </div>
             <div class="text-sm text-slate-600 truncate">${spec.shortTitle}</div>
           </button>
@@ -2734,26 +2441,17 @@
 
       container.querySelectorAll(".moe-form-tab-btn").forEach(btn => {
         btn.addEventListener("click", () => {
-          selectMoeFormTab(Number(btn.dataset.formNum), true);
+          selectMoeFormTab(Number(btn.dataset.formNum));
         });
       });
     }
 
-    function selectMoeFormTab(formNum, jumpToMatchedPage = true) {
+    function selectMoeFormTab(formNum) {
       autoReviewState.activeFormNum = formNum;
       const spec = MOE_FORMS_SPEC.find(s => s.num === formNum) || MOE_FORMS_SPEC[0];
-      const res = autoReviewState.formResults[spec.num] || {
-        matchedPage: null,
-        matchedPages: [],
-        missingFields: spec.requiredFields,
-        missingAttachments: spec.requiredAttachments,
-        crossSiteOnForm: [],
-        status: "missing"
-      };
 
       renderMoeFormTabs();
 
-      // --- LEFT PANEL: Reference Form + Blue Boxes ---
       document.getElementById("moe-left-form-title").textContent = `${spec.formNo}서식 · ${spec.title}`;
       document.getElementById("moe-left-guide-page").textContent = `안내서 ${spec.guidePage}`;
 
@@ -2784,348 +2482,26 @@
       };
       showRefImage(0);
 
-      // Build numbered issue list (synced 1:1 between Left Blue Boxes and Right Red Callouts)
-      let issueSeq = 0;
-      const syncedCallouts = [];
+      document.getElementById("moe-left-fields-count").textContent = `총 ${spec.requiredFields.length}개 항목`;
+      document.getElementById("moe-left-fields").innerHTML = spec.requiredFields.map((field, idx) => `
+        <div class="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 flex items-start gap-2.5">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 text-[#2563EB] text-sm font-bold shrink-0 tabular-nums">${idx + 1}</span>
+          <span class="text-sm font-semibold text-slate-800">${field.label}</span>
+        </div>
+      `).join("");
 
-      const foundFieldCount = spec.requiredFields.length - res.missingFields.length;
-      document.getElementById("moe-left-fields-stat").textContent = `${foundFieldCount} / ${spec.requiredFields.length} 확인`;
-
-      const fieldsHtml = spec.requiredFields.map(field => {
-        const isMissing = res.missingFields.some(m => m.id === field.id);
-        if (isMissing) {
-          issueSeq++;
-          const numStr = toCircledNum(issueSeq);
-          syncedCallouts.push({
-            numStr,
-            tag: "누락",
-            text: `${field.label} 미기재(또는 미확인)`
-          });
-          return `
-            <div class="rounded-xl moe-blue-box px-3 py-2.5 flex items-start gap-2.5">
-              <span class="moe-num-blue">${numStr}</span>
-              <div class="flex-1">
-                <div class="text-sm font-bold text-blue-950">${field.label}</div>
-                <div class="text-sm text-blue-800">제출 문서에서 필수 기재 항목 미확인</div>
-              </div>
-            </div>
-          `;
-        }
-        return `
-          <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/40 px-3 py-2 flex items-center gap-2.5">
-            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white text-sm font-bold shrink-0">✓</span>
-            <span class="text-sm font-semibold text-slate-800">${field.label}</span>
+      document.getElementById("moe-left-attach-count").textContent = `총 ${spec.requiredAttachments.length}종`;
+      document.getElementById("moe-left-attachments").innerHTML = spec.requiredAttachments.map((att, idx) => `
+        <div class="rounded-xl border border-blue-100 bg-blue-50/40 px-3 py-2 flex items-center justify-between gap-2">
+          <div class="flex items-start gap-2.5">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#2563EB] text-white text-sm font-bold shrink-0 tabular-nums">${idx + 1}</span>
+            <span class="text-sm font-semibold text-slate-800">${att.label}</span>
           </div>
-        `;
-      }).join("");
-      document.getElementById("moe-left-fields").innerHTML = fieldsHtml;
-
-      const foundAttachCount = spec.requiredAttachments.length - res.missingAttachments.length;
-      document.getElementById("moe-left-attach-stat").textContent = `${foundAttachCount} / ${spec.requiredAttachments.length} 확인`;
-
-      const attachHtml = spec.requiredAttachments.map(att => {
-        const isMissing = res.missingAttachments.some(m => m.id === att.id);
-        if (isMissing) {
-          issueSeq++;
-          const numStr = toCircledNum(issueSeq);
-          syncedCallouts.push({
-            numStr,
-            tag: "미첨부",
-            text: `${att.label} (${att.guideRef}) 누락 의심`
-          });
-          return `
-            <div class="rounded-xl moe-blue-box px-3 py-2.5 flex items-start gap-2.5">
-              <span class="moe-num-blue">${numStr}</span>
-              <div class="flex-1">
-                <div class="text-sm font-bold text-blue-950">${att.label}</div>
-                <div class="text-sm text-blue-800">교육부 안내서 ${att.guideRef} 필수 첨부 · 미확인</div>
-              </div>
-            </div>
-          `;
-        }
-        return `
-          <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/40 px-3 py-2 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5">
-              <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white text-sm font-bold shrink-0">✓</span>
-              <span class="text-sm font-semibold text-slate-800">${att.label}</span>
-            </div>
-            <span class="text-sm text-slate-500 tabular-nums shrink-0">${att.guideRef}</span>
-          </div>
-        `;
-      }).join("");
-      document.getElementById("moe-left-attachments").innerHTML = attachHtml;
-
-      // Add cross-site contamination callouts for this form's matched pages
-      for (const cs of res.crossSiteOnForm || []) {
-        issueSeq++;
-        syncedCallouts.push({
-          numStr: toCircledNum(issueSeq),
-          tag: "타현장 혼입 의심",
-          text: `${cs.page}쪽(${cs.docLabel}): ${cs.detail}`,
-          jumpPage: cs.page
-        });
-      }
-
-      // --- RIGHT PANEL: Matched PDF Page + Red Callouts ---
-      const matchBadge = document.getElementById("moe-right-match-badge");
-      const missingCard = document.getElementById("pdf-missing-card");
-      const missingDesc = document.getElementById("pdf-missing-card-desc");
-      const canvasWrap = document.getElementById("pdf-canvas-wrap");
-      const txtBox = document.getElementById("txt-preview-box");
-      const btnJumpMatched = document.getElementById("btn-pdf-jump-matched");
-
-      if (res.matchedPage) {
-        matchBadge.textContent = `자동 매칭: ${res.matchedPage}쪽`;
-        matchBadge.className = "px-3 py-1 rounded-full text-sm font-bold bg-blue-100 text-blue-800 tabular-nums";
-        missingCard.classList.add("hidden");
-        btnJumpMatched.classList.remove("hidden");
-        btnJumpMatched.onclick = () => renderPdfPageToCanvas(res.matchedPage);
-        document.getElementById("moe-right-viewer-title").textContent = `${spec.formNo} 대응 제출 페이지 (${res.matchedPage}쪽)`;
-        if (jumpToMatchedPage) {
-          renderPdfPageToCanvas(res.matchedPage);
-        }
-      } else {
-        matchBadge.textContent = spec.optional ? "해당 시 제출 (미포함)" : "미제출 (누락 의심)";
-        matchBadge.className = spec.optional
-          ? "px-3 py-1 rounded-full text-sm font-bold bg-slate-200 text-slate-700"
-          : "px-3 py-1 rounded-full text-sm font-bold bg-rose-100 text-rose-700";
-        btnJumpMatched.classList.add("hidden");
-        document.getElementById("moe-right-viewer-title").textContent = `${spec.formNo} 대응 페이지 미발견`;
-        missingDesc.textContent = spec.optional
-          ? `업로드된 문서에서 ${spec.formNo}(${spec.title})가 확인되지 않았습니다. 굴착·해체 해당 공사가 아니라면 생략 가능합니다.`
-          : `업로드된 문서에서 ${spec.formNo}(${spec.title})에 해당하는 페이지를 찾지 못했습니다. 별지 제11호 보완 요청 대상입니다.`;
-        missingCard.classList.remove("hidden");
-        canvasWrap.classList.add("hidden");
-        txtBox.classList.add("hidden");
-        const indicator = document.getElementById("pdf-page-indicator");
-        const btnPrev = document.getElementById("btn-pdf-prev");
-        const btnNext = document.getElementById("btn-pdf-next");
-        if (autoReviewState.totalPages > 0) {
-          indicator.textContent = `미매칭 / ${autoReviewState.totalPages}쪽`;
-          btnPrev.disabled = autoReviewState.currentPdfPage <= 1;
-          btnNext.disabled = autoReviewState.currentPdfPage >= autoReviewState.totalPages;
-        }
-      }
-
-      // Render Right Red Callout Boxes (synced ①②③...)
-      const calloutsEl = document.getElementById("moe-right-callouts");
-      if (syncedCallouts.length === 0) {
-        calloutsEl.innerHTML = `
-          <div class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm font-semibold text-emerald-800">
-            ✓ ${spec.formNo} 기준 필수 기재란 및 필수 첨부파일 키워드가 모두 확인되었습니다.
-          </div>
-        `;
-      } else {
-        calloutsEl.innerHTML = syncedCallouts.map(c => `
-          <div class="rounded-xl moe-red-box px-3.5 py-2.5 flex items-start justify-between gap-2.5">
-            <div class="flex items-start gap-2.5">
-              <span class="moe-num-red">${c.numStr}</span>
-              <div class="text-sm text-rose-950 leading-relaxed">
-                <span class="font-extrabold text-rose-700">[${c.numStr} ${c.tag}]</span>
-                <span>${c.text}</span>
-              </div>
-            </div>
-            ${c.jumpPage ? `<button type="button" data-jump-page="${c.jumpPage}" class="btn-callout-jump shrink-0 px-2.5 py-1 rounded-lg text-sm font-bold bg-white border border-rose-300 text-rose-700 hover:bg-rose-50 tabular-nums">${c.jumpPage}쪽 보기</button>` : ""}
-          </div>
-        `).join("");
-
-        calloutsEl.querySelectorAll(".btn-callout-jump").forEach(btn => {
-          btn.addEventListener("click", () => {
-            document.getElementById("pdf-missing-card").classList.add("hidden");
-            renderPdfPageToCanvas(Number(btn.dataset.jumpPage));
-          });
-        });
-      }
+          <span class="text-sm font-semibold text-blue-700 tabular-nums shrink-0">${att.guideRef}</span>
+        </div>
+      `).join("");
 
       if (window.lucide) lucide.createIcons();
-    }
-
-    function analyzeContractorDocument(docData, fileName) {
-      const {
-        isTxtMode,
-        pdfDoc,
-        totalPages,
-        pagesText,
-        pagesHeaderText,
-        pagesCompactText = pagesText.map(t => compactStr(t)),
-        pagesHeaderCompact = pagesHeaderText.map(t => compactStr(t))
-      } = docData;
-      const fullText = pagesText.join("\n").replace(/\s+/g, " ");
-      const fullCompact = pagesCompactText.join("");
-      const school = getCurrentSchool();
-      const site = getSelectedSite();
-
-      autoReviewState.fileName = fileName;
-      autoReviewState.isTxtMode = isTxtMode;
-      autoReviewState.pdfDoc = pdfDoc;
-      autoReviewState.totalPages = totalPages;
-      autoReviewState.pagesText = pagesText;
-      autoReviewState.pagesHeaderText = pagesHeaderText;
-      autoReviewState.pagesCompactText = pagesCompactText;
-      autoReviewState.pagesHeaderCompact = pagesHeaderCompact;
-      autoReviewState.formResults = {};
-
-      // 1) Cross-site contamination scan across all pages 1..N
-      const crossSiteIssues = detectCrossSiteIssues(pagesText, school, site);
-      autoReviewState.crossSiteIssues = crossSiteIssues;
-
-      // 2) Match each of MOE Forms 1~9 and evaluate required fields & attachments (공백 제거 기준)
-      const missingFormLabels = [];
-      const missingFieldSummaries = [];
-      const missingAttachSummaries = [];
-      let passCount = 0;
-      let partialCount = 0;
-      let missingCount = 0;
-
-      for (const spec of MOE_FORMS_SPEC) {
-        const match = matchFormToPages(spec, pagesText, pagesHeaderText, pagesCompactText, pagesHeaderCompact);
-        // Scope text: matched pages + neighboring attachment pages, fallback to fullCompact for attachments
-        let formScopeCompact = "";
-        if (match.matchedPages.length > 0) {
-          const scopeSet = new Set();
-          match.matchedPages.forEach(p => {
-            scopeSet.add(p);
-            if (p + 1 <= totalPages) scopeSet.add(p + 1);
-          });
-          formScopeCompact = Array.from(scopeSet).map(p => pagesCompactText[p - 1] || "").join("");
-        }
-
-        const missingFields = match.matchedPage
-          ? spec.requiredFields.filter(f => !f.keywords.some(kw => formScopeCompact.includes(compactStr(kw))))
-          : spec.requiredFields.slice();
-
-        const missingAttachments = match.matchedPage
-          ? spec.requiredAttachments.filter(a => !a.keywords.some(kw => {
-              const ckw = compactStr(kw);
-              return formScopeCompact.includes(ckw) || fullCompact.includes(ckw);
-            }))
-          : spec.requiredAttachments.slice();
-
-        const crossSiteOnForm = crossSiteIssues.filter(cs =>
-          match.matchedPages.includes(cs.page) || (match.matchedPage && cs.page === match.matchedPage)
-        );
-
-        let status = "pass";
-        if (crossSiteOnForm.length > 0) {
-          status = "cross_site";
-        } else if (!match.matchedPage) {
-          status = spec.optional ? "optional_na" : "missing";
-        } else if (missingFields.length > 0 || missingAttachments.length > 0) {
-          status = "partial";
-        }
-
-        autoReviewState.formResults[spec.num] = {
-          matchedPage: match.matchedPage,
-          matchedPages: match.matchedPages,
-          missingFields,
-          missingAttachments,
-          crossSiteOnForm,
-          status
-        };
-
-        if (status === "pass") passCount++;
-        else if (status === "partial") partialCount++;
-        else if (status === "missing" || status === "cross_site") missingCount++;
-
-        if (!spec.optional) {
-          if (!match.matchedPage) {
-            missingFormLabels.push(`${spec.formNo}(${spec.title})`);
-          } else {
-            if (missingFields.length > 0) {
-              missingFieldSummaries.push(`${spec.formNo}(${missingFields.slice(0, 2).map(f => f.label).join(", ")}${missingFields.length > 2 ? ` 외 ${missingFields.length - 2}건` : ""})`);
-            }
-            if (missingAttachments.length > 0) {
-              missingAttachSummaries.push(`${spec.formNo}(${missingAttachments.slice(0, 2).map(a => a.label).join(", ")}${missingAttachments.length > 2 ? ` 외 ${missingAttachments.length - 2}건` : ""})`);
-            }
-          }
-        }
-      }
-
-      // 3) Render Cross-Site Contamination Banner
-      const csBanner = document.getElementById("cross-site-alert-banner");
-      const csTitle = document.getElementById("cross-site-alert-title");
-      const csDesc = document.getElementById("cross-site-alert-desc");
-      const csChips = document.getElementById("cross-site-chips");
-
-      if (crossSiteIssues.length > 0) {
-        csBanner.classList.remove("hidden");
-        const examples = crossSiteIssues.slice(0, 2).map(c => `${c.page}쪽 ${c.docLabel}`).join(", ");
-        csTitle.textContent = `타 현장 서류 혼입 의심 ${crossSiteIssues.length}건 (예: ${examples})`;
-        csDesc.textContent = "선택된 학교명·현장 주소·시공사명 또는 연도와 일치하지 않는 내용이 감지되었습니다. 아래 항목을 눌러 해당 페이지를 직접 확인해 주세요.";
-        csChips.innerHTML = crossSiteIssues.map(c => `
-          <button type="button" data-cs-page="${c.page}" class="btn-cs-jump inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold bg-white border border-rose-300 text-rose-800 hover:bg-rose-100 transition tabular-nums">
-            <span>${c.page}쪽 · ${c.docLabel}</span>
-            <span class="text-rose-600">(${c.kind}: ${c.found})</span>
-          </button>
-        `).join("");
-        csChips.querySelectorAll(".btn-cs-jump").forEach(btn => {
-          btn.addEventListener("click", () => {
-            document.getElementById("pdf-missing-card").classList.add("hidden");
-            renderPdfPageToCanvas(Number(btn.dataset.csPage));
-          });
-        });
-      } else {
-        csBanner.classList.add("hidden");
-      }
-
-      // 4) Overall Status Badge & Summary
-      const hasAnyIssue =
-        missingFormLabels.length > 0 ||
-        missingFieldSummaries.length > 0 ||
-        missingAttachSummaries.length > 0 ||
-        crossSiteIssues.length > 0;
-
-      const resultBox = document.getElementById("doc-review-result");
-      resultBox.classList.remove("hidden");
-
-      const badge = document.getElementById("doc-review-status-badge");
-      if (!hasAnyIssue) {
-        badge.textContent = "통과 (적합)";
-        badge.className = "px-3.5 py-1.5 rounded-full text-sm font-bold bg-emerald-100 text-emerald-800";
-      } else {
-        badge.textContent = crossSiteIssues.length > 0
-          ? `보완 필요 (누락·타현장 혼입 의심)`
-          : `보완 필요 (미충족 ${missingCount} · 부분충족 ${partialCount})`;
-        badge.className = "px-3.5 py-1.5 rounded-full text-sm font-bold bg-rose-100 text-rose-700";
-      }
-
-      document.getElementById("doc-review-summary-counts").textContent =
-        `충족 ${passCount}건 · 부분충족 ${partialCount}건 · 미충족/혼입 ${missingCount}건`;
-      document.getElementById("doc-review-meta").textContent =
-        `파일: ${fileName} (${totalPages}쪽 · ${fullText.length.toLocaleString()}자)`;
-
-      // 5) K-Edufine Form 10 / Form 11 Auto-Integration
-      const siteName = site ? site.name : "인접 건설공사 현장";
-      const siteDist = site ? site.distanceM : null;
-      const crossSiteWarnings = crossSiteIssues.map(c => `${c.page}쪽 ${c.docLabel}(${c.kind}: ${c.found})`);
-
-      lastAutoMissingDocs = hasAnyIssue ? missingFormLabels : [];
-      lastAutoMissingSafety = [];
-      lastAutoMissingFields = hasAnyIssue ? missingFieldSummaries : [];
-      lastAutoMissingAttachments = hasAnyIssue ? missingAttachSummaries : [];
-      lastAutoCrossSiteWarnings = hasAnyIssue ? crossSiteWarnings : [];
-
-      const edufineText = buildEdufineOfficialText({
-        schoolName: school.name,
-        siteName,
-        distanceM: siteDist,
-        missingDocs: lastAutoMissingDocs,
-        missingSafety: lastAutoMissingSafety,
-        missingFields: lastAutoMissingFields,
-        missingAttachments: lastAutoMissingAttachments,
-        crossSiteWarnings: lastAutoCrossSiteWarnings
-      });
-
-      document.getElementById("doc-review-edufine-label").textContent = !hasAnyIssue
-        ? "K-에듀파인 공문용 검토 결과 통보 문구 (별지 제10호)"
-        : "K-에듀파인 공문용 보완 요청 문구 (별지 제11호 · 누락/첨부/혼입 자동 반영)";
-      document.getElementById("btn-copy-edufine-text").textContent = !hasAnyIssue
-        ? "검토 결과 통보 문구 복사 (별지 제10호)"
-        : "공문 요청 문구 복사 (별지 제11호)";
-      document.getElementById("doc-review-edufine-text").value = edufineText;
-
-      // 6) 기본 별지 제1호부터 즉시 선택 및 우측 PDF 캔버스 렌더링
-      selectMoeFormTab(1, true);
     }
 
     function switchTab(tabName) {
@@ -3340,11 +2716,6 @@
       copyToClipboard(text, "6대 안전대책 점검 현황이 클립보드에 복사되었습니다.");
     });
 
-    document.getElementById("btn-copy-edufine").addEventListener("click", () => {
-      const text = document.getElementById("doc-review-edufine-text").value;
-      if (text) copyToClipboard(text, "K-에듀파인 공문용 문구가 클립보드에 복사되었습니다.");
-    });
-
     document.getElementById("dday-receipt-date").addEventListener("change", () => {
       updateDDayCalculator();
       renderChecklistAndDocs();
@@ -3376,39 +2747,38 @@
 
     document.getElementById("btn-pdf-prev").addEventListener("click", () => {
       if (autoReviewState.currentPdfPage > 1) {
-        document.getElementById("pdf-missing-card").classList.add("hidden");
         renderPdfPageToCanvas(autoReviewState.currentPdfPage - 1);
       }
     });
     document.getElementById("btn-pdf-next").addEventListener("click", () => {
       if (autoReviewState.currentPdfPage < autoReviewState.totalPages) {
-        document.getElementById("pdf-missing-card").classList.add("hidden");
         renderPdfPageToCanvas(autoReviewState.currentPdfPage + 1);
       }
     });
-    document.getElementById("btn-pdf-view-anyway").addEventListener("click", () => {
-      document.getElementById("pdf-missing-card").classList.add("hidden");
-      renderPdfPageToCanvas(1);
-    });
-    document.getElementById("btn-open-auto-form11-modal").addEventListener("click", () => {
-      const hasIssue =
-        (lastAutoMissingDocs && lastAutoMissingDocs.length > 0) ||
-        (lastAutoMissingFields && lastAutoMissingFields.length > 0) ||
-        (lastAutoMissingAttachments && lastAutoMissingAttachments.length > 0) ||
-        (lastAutoCrossSiteWarnings && lastAutoCrossSiteWarnings.length > 0);
-      openOfficialDocModal(hasIssue ? "form11" : "form10");
+    const handlePdfPageJump = () => {
+      if (autoReviewState.totalPages <= 0) return;
+      const val = parseInt(document.getElementById("pdf-page-jump-input").value, 10);
+      if (!Number.isNaN(val)) {
+        renderPdfPageToCanvas(Math.max(1, Math.min(autoReviewState.totalPages, val)));
+      }
+    };
+    document.getElementById("btn-pdf-page-jump").addEventListener("click", handlePdfPageJump);
+    document.getElementById("pdf-page-jump-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handlePdfPageJump();
+      }
     });
 
     document.getElementById("doc-review-file").addEventListener("change", async (e) => {
       const file = e.target.files[0];
       if (!file) return;
       try {
-        showToast(`'${file.name}' 문서를 교육부 2024.11. 기준으로 분석 중입니다...`);
-        const docData = await extractDocumentPages(file);
-        analyzeContractorDocument(docData, file.name);
-        showToast("별지 제1~9호 1:1 자동 검토 및 교차검증이 완료되었습니다.", "success");
+        showToast(`'${file.name}' 파일을 불러오는 중입니다...`);
+        await loadContractorFile(file);
+        showToast(`'${file.name}' (${autoReviewState.totalPages}쪽) 열기가 완료되었습니다.`, "success");
       } catch (err) {
-        showToast(`문서 분석 실패: ${err.message || "지원되지 않는 파일 형식입니다."}`, "warning");
+        showToast(`파일 열기 실패: ${err.message || "지원되지 않는 파일 형식입니다."}`, "warning");
       }
     });
 
