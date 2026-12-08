@@ -2109,7 +2109,7 @@
     }
 
     function compactStr(str) {
-      return (str || "").replace(/\s+/g, "");
+      return (str || "").normalize("NFC").replace(/\s+/g, "");
     }
 
     function normalizeSpacedKorean(str) {
@@ -2386,7 +2386,12 @@
         throw new Error("PDF 분석 라이브러리를 불러오지 못했습니다.");
       }
       const buffer = await file.arrayBuffer();
-      const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+      const pdfDoc = await pdfjsLib.getDocument({
+        data: buffer,
+        cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/",
+        cMapPacked: true,
+        standardFontDataUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/"
+      }).promise;
       const pagesText = [];
       const pagesHeaderText = [];
       const pagesCompactText = [];
@@ -2394,7 +2399,7 @@
       for (let p = 1; p <= pdfDoc.numPages; p++) {
         const page = await pdfDoc.getPage(p);
         const content = await page.getTextContent();
-        const text = content.items.map(i => i.str).join(" ").replace(/\s+/g, " ").trim();
+        const text = content.items.map(i => i.str || "").join(" ").normalize("NFC").replace(/\s+/g, " ").trim();
         const header = text.slice(0, 360);
         pagesText.push(text);
         pagesHeaderText.push(header);
