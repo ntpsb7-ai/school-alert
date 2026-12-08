@@ -2140,6 +2140,7 @@
         ],
         requiredAttachments: [
           { id: "a1_report", label: "안전성평가서 본문(별지 제2~9호)", guideRef: "p.140", keywords: ["안전성평가서", "세부항목별", "별지 제2호", "별지 제3호"] },
+          { id: "a1_proof", label: "구비서류(평가 결과를 증명할 수 있는 서류·사진 등)", guideRef: "p.140", keywords: ["구비서류", "증명", "붙임", "사진"] },
           { id: "a1_sign", label: "대표자 · 안전성평가자 서명·날인", guideRef: "p.140", keywords: ["서명", "날인", "신청인", "대표", "(인)"] }
         ]
       },
@@ -2415,8 +2416,13 @@
       const compactHead = headerCompact || compactStr((pageText || "").slice(0, 360));
       const compactBody = pageCompact || compactStr(pageText || "");
       const hasTocWord = /(?:목차|차례|tableofcontents)/i.test(compactHead);
-      // 별지 제1호(안전성평가 결과보고서)는 본문에 첨부 서류 목록(별지 제1~9호)이 포함될 수 있으므로 목차 오탐 방지
-      if (!hasTocWord && (compactHead.includes("별지제1호") || compactHead.includes("안전성평가결과보고서"))) {
+      // 별지 제1호 본문 키워드(별지 제1호, 안전성평가 결과보고서, 신청인, 개인정보 수집 등)가 포함된 실제 서식은 목차 오탐 방지
+      const hasFormBodyKeyword =
+        compactBody.includes("별지제1호") ||
+        compactBody.includes("안전성평가결과보고서") ||
+        compactBody.includes("신청인") ||
+        compactBody.includes("개인정보수집");
+      if (!hasTocWord && hasFormBodyKeyword) {
         return false;
       }
       const formMatches = new Set();
