@@ -639,8 +639,9 @@
                   <span id="moe-left-guide-page" class="px-3 py-1 rounded-full text-sm font-bold bg-white text-blue-800 border border-blue-200 tabular-nums">안내서 p.140</span>
                 </div>
 
-                <!-- Optional Reference Image (graceful fallback if ./assets/moe_forms/form_N.jpg not present) -->
-                <div id="moe-left-img-wrap" class="hidden rounded-2xl overflow-hidden border border-blue-200 bg-white p-2">
+                <!-- Reference Image + Attachment Example Switcher -->
+                <div id="moe-left-img-wrap" class="hidden rounded-2xl overflow-hidden border border-blue-200 bg-white p-2.5 space-y-2">
+                  <div id="moe-left-img-tabs" class="flex flex-wrap gap-1.5"></div>
                   <img id="moe-left-form-img" src="" alt="교육부 기준 서식" class="w-full h-auto rounded-xl object-contain" />
                 </div>
 
@@ -2107,6 +2108,16 @@
       return CIRCLED_NUMS[n - 1] || `(${n})`;
     }
 
+    function compactStr(str) {
+      return (str || "").replace(/\s+/g, "");
+    }
+
+    function normalizeSpacedKorean(str) {
+      // Join runs of 3+ single Hangul syllables separated by spaces (e.g. "서 울 보 광 초 등 학 교" -> "서울보광초등학교")
+      // while leaving normal multi-syllable words ("서울특별시 용산구 이태원동") untouched.
+      return (str || "").replace(/([가-힣](?:\s+[가-힣]){2,})(?![가-힣])/g, match => match.replace(/\s+/g, ""));
+    }
+
     const MOE_FORMS_SPEC = [
       {
         num: 1,
@@ -2116,6 +2127,9 @@
         guidePage: "p.140",
         optional: false,
         imgPath: "./assets/moe_forms/form_1.jpg",
+        refImages: [
+          { label: "기준 서식 (p.140)", path: "./assets/moe_forms/form_1.jpg" }
+        ],
         titleKeywords: ["안전성평가 결과보고서", "결과보고서"],
         requiredFields: [
           { id: "f1_type", label: "신규/변경 구분", keywords: ["신규", "변경"] },
@@ -2137,6 +2151,9 @@
         guidePage: "p.141",
         optional: false,
         imgPath: "./assets/moe_forms/form_2.jpg",
+        refImages: [
+          { label: "기준 서식 (p.141)", path: "./assets/moe_forms/form_2.jpg" }
+        ],
         titleKeywords: ["세부항목별 안전성평가서", "세부항목별 평가서"],
         requiredFields: [
           { id: "f2_table", label: "4대 분류 12개 세부항목 표", keywords: ["일반사항", "지반안전", "화재안전", "통학로", "세부항목"] },
@@ -2155,6 +2172,12 @@
         guidePage: "p.36~42",
         optional: false,
         imgPath: "./assets/moe_forms/form_3.jpg",
+        refImages: [
+          { label: "기준 서식 (p.36)", path: "./assets/moe_forms/form_3.jpg" },
+          { label: "자격증·재직증명서 (p.37)", path: "./assets/moe_forms/form_3_att_1.jpg" },
+          { label: "이격거리 배치도 (p.39)", path: "./assets/moe_forms/form_3_att_2.jpg" },
+          { label: "손상 위치도 (p.41)", path: "./assets/moe_forms/form_3_att_3.jpg" }
+        ],
         titleKeywords: ["안전성평가 계획 및 현황 분석서", "현황 분석서", "실시 계획"],
         requiredFields: [
           { id: "f3_sched", label: "실시 일정 · 평가자 자격사항", keywords: ["실시 일정", "실시자", "자격사항", "기술사", "특급기술자"] },
@@ -2177,6 +2200,10 @@
         guidePage: "p.44~49",
         optional: false,
         imgPath: "./assets/moe_forms/form_4.jpg",
+        refImages: [
+          { label: "기준 서식 (p.44)", path: "./assets/moe_forms/form_4.jpg" },
+          { label: "현장위치도·배치도 (p.45)", path: "./assets/moe_forms/form_4_att_1.jpg" }
+        ],
         titleKeywords: ["공사개요서", "공사 개요서"],
         requiredFields: [
           { id: "f4_corp", label: "법인등록번호 · 본사 소재지", keywords: ["법인등록번호", "본사", "소재지"] },
@@ -2198,6 +2225,10 @@
         guidePage: "p.50~72",
         optional: true,
         imgPath: "./assets/moe_forms/form_5.jpg",
+        refImages: [
+          { label: "기준 서식 (p.50)", path: "./assets/moe_forms/form_5.jpg" },
+          { label: "지하매설물 현황도 (p.51)", path: "./assets/moe_forms/form_5_att_1.jpg" }
+        ],
         titleKeywords: ["굴착", "지반안전", "지하매설물"],
         requiredFields: [
           { id: "f5_util", label: "지하매설물 담당부서 · 연락처", keywords: ["매설물", "지하매설", "상수도", "가스관", "담당부서"] },
@@ -2219,6 +2250,10 @@
         guidePage: "p.75~87",
         optional: true,
         imgPath: "./assets/moe_forms/form_6.jpg",
+        refImages: [
+          { label: "기준 서식 (p.75)", path: "./assets/moe_forms/form_6.jpg" },
+          { label: "해체계획서 예시 (p.76)", path: "./assets/moe_forms/form_6_att_1.jpg" }
+        ],
         titleKeywords: ["해체공사", "해체 영향", "철거"],
         requiredFields: [
           { id: "f6_supp", label: "보강방법(하부 잭서포트 등)", keywords: ["잭서포트", "보강방법", "동바리", "보강"] },
@@ -2241,6 +2276,10 @@
         guidePage: "p.89~106",
         optional: false,
         imgPath: "./assets/moe_forms/form_7.jpg",
+        refImages: [
+          { label: "기준 서식 (p.89)", path: "./assets/moe_forms/form_7.jpg" },
+          { label: "가설공사 조립도 (p.90)", path: "./assets/moe_forms/form_7_att_1.jpg" }
+        ],
         titleKeywords: ["가설공사", "주변안전시설", "가설·화재"],
         requiredFields: [
           { id: "f7_temp", label: "가설공사 현황 정형표(규격 · 설치기간)", keywords: ["가설울타리", "가설공사", "방진망", "낙하물방지망", "비계", "설치기간"] },
@@ -2263,6 +2302,10 @@
         guidePage: "p.107~126",
         optional: false,
         imgPath: "./assets/moe_forms/form_8.jpg",
+        refImages: [
+          { label: "기준 서식 (p.107)", path: "./assets/moe_forms/form_8.jpg" },
+          { label: "위험물 현황표 (p.108)", path: "./assets/moe_forms/form_8_att_1.jpg" }
+        ],
         titleKeywords: ["화재안전", "화재 예방", "비상연락망"],
         requiredFields: [
           { id: "f8_haz", label: "위험물(고압산소·LPG·유류)·가연성 자재 사용 현황표", keywords: ["위험물", "가연성", "LPG", "산소", "유류", "단열재"] },
@@ -2283,6 +2326,10 @@
         guidePage: "p.127~137",
         optional: false,
         imgPath: "./assets/moe_forms/form_9.jpg",
+        refImages: [
+          { label: "기준 서식 (p.127)", path: "./assets/moe_forms/form_9.jpg" },
+          { label: "통학로 현황도 (p.128)", path: "./assets/moe_forms/form_9_att_1.jpg" }
+        ],
         titleKeywords: ["통학로 안전", "통학로", "공사차량"],
         requiredFields: [
           { id: "f9_time", label: "등·하교 시간대 공사차량 통제", keywords: ["등하교", "등·하교", "통제", "운행제한", "08:00"] },
@@ -2307,6 +2354,8 @@
       totalPages: 0,
       pagesText: [],
       pagesHeaderText: [],
+      pagesCompactText: [],
+      pagesHeaderCompact: [],
       formResults: {},
       activeFormNum: 1,
       currentPdfPage: 1,
@@ -2317,15 +2366,19 @@
     async function extractDocumentPages(file) {
       if (file.name.toLowerCase().endsWith(".txt") || file.type === "text/plain") {
         const raw = await file.text();
-        // Split TXT by form markers or page breaks if present, else single page
         const chunks = raw.split(/(?=(?:■\s*교육시설|\[별지\s*제\s*[1-9]\s*호|\f))/).map(s => s.trim()).filter(Boolean);
         const pagesText = chunks.length > 0 ? chunks : [raw];
+        const pagesHeaderText = pagesText.map(t => t.replace(/\s+/g, " ").slice(0, 360));
+        const pagesCompactText = pagesText.map(t => compactStr(t));
+        const pagesHeaderCompact = pagesHeaderText.map(t => compactStr(t));
         return {
           isTxtMode: true,
           pdfDoc: null,
           totalPages: pagesText.length,
           pagesText,
-          pagesHeaderText: pagesText.map(t => t.replace(/\s+/g, " ").slice(0, 220))
+          pagesHeaderText,
+          pagesCompactText,
+          pagesHeaderCompact
         };
       }
       if (!window.pdfjsLib) {
@@ -2335,70 +2388,87 @@
       const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
       const pagesText = [];
       const pagesHeaderText = [];
+      const pagesCompactText = [];
+      const pagesHeaderCompact = [];
       for (let p = 1; p <= pdfDoc.numPages; p++) {
         const page = await pdfDoc.getPage(p);
         const content = await page.getTextContent();
         const text = content.items.map(i => i.str).join(" ").replace(/\s+/g, " ").trim();
+        const header = text.slice(0, 360);
         pagesText.push(text);
-        pagesHeaderText.push(text.slice(0, 220));
+        pagesHeaderText.push(header);
+        pagesCompactText.push(compactStr(text));
+        pagesHeaderCompact.push(compactStr(header));
       }
       return {
         isTxtMode: false,
         pdfDoc,
         totalPages: pdfDoc.numPages,
         pagesText,
-        pagesHeaderText
+        pagesHeaderText,
+        pagesCompactText,
+        pagesHeaderCompact
       };
     }
 
-    function isLikelyTocPage(pageText) {
-      const hasTocWord = /(?:목\s*차|차\s*례|table of contents)/i.test(pageText.slice(0, 260));
+    function isLikelyTocPage(pageText, headerCompact, pageCompact) {
+      const compactHead = headerCompact || compactStr((pageText || "").slice(0, 360));
+      const compactBody = pageCompact || compactStr(pageText || "");
+      const hasTocWord = /(?:목차|차례|tableofcontents)/i.test(compactHead);
+      // 별지 제1호(안전성평가 결과보고서)는 본문에 첨부 서류 목록(별지 제1~9호)이 포함될 수 있으므로 목차 오탐 방지
+      if (!hasTocWord && (compactHead.includes("별지제1호") || compactHead.includes("안전성평가결과보고서"))) {
+        return false;
+      }
       const formMatches = new Set();
-      const re = /제\s*([1-9])\s*호/g;
+      const re = /제([1-9])호/g;
       let m;
-      while ((m = re.exec(pageText)) !== null) formMatches.add(m[1]);
-      // Real TOC page lists 5+ distinct forms or explicitly has 목차 + 4+ forms
+      while ((m = re.exec(compactBody)) !== null) formMatches.add(m[1]);
       return (hasTocWord && formMatches.size >= 4) || formMatches.size >= 6;
     }
 
-    function matchFormToPages(spec, pagesText, pagesHeaderText) {
+    function matchFormToPages(spec, pagesText, pagesHeaderText, pagesCompactText, pagesHeaderCompact) {
       const formNum = spec.num;
-      // Regex matching "별지 제3호" OR combined header like "별지 제2호·제3호·제4호"
-      const directRe = new RegExp(`별지\\s*제\\s*${formNum}\\s*호`);
-      const combinedHeaderRe = new RegExp(`별지[^\\]]*제\\s*${formNum}\\s*호`);
+      const directCompact = `별지제${formNum}호`;
+      const directFormCompact = `별지제${formNum}호서식`;
+      const combinedHeaderCompactRe = new RegExp(`별지[^\\]]*제${formNum}호`);
       let bestPage = null;
       let bestScore = 0;
       const matchedPages = [];
+      const pageScores = [];
 
       for (let i = 0; i < pagesText.length; i++) {
         const pNum = i + 1;
-        const header = pagesHeaderText[i] || "";
         const body = pagesText[i] || "";
+        const compactHead = (pagesHeaderCompact && pagesHeaderCompact[i]) || compactStr((pagesHeaderText && pagesHeaderText[i]) || body.slice(0, 360));
+        const compactBody = (pagesCompactText && pagesCompactText[i]) || compactStr(body);
         let score = 0;
 
-        if (directRe.test(header) || combinedHeaderRe.test(header)) score += 100;
-        else if (directRe.test(body)) score += 40;
-
-        for (const kw of spec.titleKeywords) {
-          if (header.includes(kw)) score += 35;
-          else if (body.includes(kw)) score += 12;
+        if (compactHead.includes(directFormCompact) || compactHead.includes(directCompact) || combinedHeaderCompactRe.test(compactHead)) {
+          score += 100;
+        } else if (compactBody.includes(directFormCompact) || compactBody.includes(directCompact)) {
+          score += 40;
         }
 
-        // Field keyword density boost
+        for (const kw of spec.titleKeywords) {
+          const ckw = compactStr(kw);
+          if (!ckw) continue;
+          if (compactHead.includes(ckw)) score += 35;
+          else if (compactBody.includes(ckw)) score += 12;
+        }
+
+        // Field keyword density boost (whitespace-insensitive)
         let fieldHits = 0;
         for (const f of spec.requiredFields) {
-          if (f.keywords.some(k => body.includes(k))) fieldHits++;
+          if (f.keywords.some(k => compactBody.includes(compactStr(k)))) fieldHits++;
         }
         score += fieldHits * 8;
 
-        // Penalize TOC pages heavily so Form 1~9 never lock onto a TOC page
-        if (isLikelyTocPage(body)) {
+        // Penalize real TOC pages heavily, while exempting Form 1
+        if (isLikelyTocPage(body, compactHead, compactBody)) {
           score -= 120;
         }
 
-        if (score >= 45) {
-          matchedPages.push(pNum);
-        }
+        pageScores.push({ pNum, score });
         if (score > bestScore) {
           bestScore = score;
           bestPage = pNum;
@@ -2408,12 +2478,17 @@
       if (bestScore < 35) {
         return { matchedPage: null, matchedPages: [], score: bestScore };
       }
+      const threshold = Math.max(45, bestScore - 35);
+      for (const ps of pageScores) {
+        if (ps.score >= threshold) matchedPages.push(ps.pNum);
+      }
       if (matchedPages.length === 0 && bestPage) matchedPages.push(bestPage);
       return { matchedPage: bestPage, matchedPages, score: bestScore };
     }
 
     function guessPageDocLabel(pageText) {
-      const head = (pageText || "").slice(0, 260);
+      const compactHead = compactStr((pageText || "").slice(0, 360));
+      const compactAll = compactStr(pageText || "");
       const labelRules = [
         ["재직증명서", /재직증명서/],
         ["경력증명서", /경력증명서/],
@@ -2425,16 +2500,16 @@
         ["도로점용 허가서", /도로점용/],
         ["비상연락망", /비상연락망/],
         ["통학로 안전계획서", /통학로/],
-        ["별지 제1호 결과보고서", /별지\s*제\s*1\s*호/],
-        ["별지 제2호 평가서", /별지\s*제\s*2\s*호/],
-        ["별지 제3호 현황분석서", /별지\s*제\s*3\s*호/],
-        ["별지 제4호 공사개요서", /별지\s*제\s*4\s*호/]
+        ["별지 제1호 결과보고서", /별지제1호/],
+        ["별지 제2호 평가서", /별지제2호/],
+        ["별지 제3호 현황분석서", /별지제3호/],
+        ["별지 제4호 공사개요서", /별지제4호/]
       ];
       for (const [label, re] of labelRules) {
-        if (re.test(head)) return label;
+        if (re.test(compactHead)) return label;
       }
       for (const [label, re] of labelRules) {
-        if (re.test(pageText)) return label;
+        if (re.test(compactAll)) return label;
       }
       return "첨부 서류";
     }
@@ -2456,7 +2531,7 @@
 
       for (let i = 0; i < pagesText.length; i++) {
         const pNum = i + 1;
-        const text = pagesText[i] || "";
+        const text = normalizeSpacedKorean(pagesText[i] || "");
         const docLabel = guessPageDocLabel(text);
         const pageFindings = [];
 
@@ -2672,12 +2747,31 @@
       document.getElementById("moe-left-guide-page").textContent = `안내서 ${spec.guidePage}`;
 
       const imgWrap = document.getElementById("moe-left-img-wrap");
+      const imgTabsEl = document.getElementById("moe-left-img-tabs");
       const imgEl = document.getElementById("moe-left-form-img");
-      imgWrap.classList.remove("hidden");
-      imgEl.onload = () => imgWrap.classList.remove("hidden");
-      imgEl.onerror = () => imgWrap.classList.add("hidden");
-      imgEl.src = spec.imgPath;
-      imgEl.alt = `${spec.formNo} ${spec.title} (교육부 안내서 ${spec.guidePage})`;
+      const refImages = (spec.refImages && spec.refImages.length > 0)
+        ? spec.refImages
+        : [{ label: `기준 서식 (${spec.guidePage})`, path: spec.imgPath }];
+
+      const showRefImage = (idx) => {
+        const chosen = refImages[idx] || refImages[0];
+        imgWrap.classList.remove("hidden");
+        imgEl.onload = () => imgWrap.classList.remove("hidden");
+        imgEl.onerror = () => imgWrap.classList.add("hidden");
+        imgEl.src = chosen.path;
+        imgEl.alt = `${spec.formNo} ${chosen.label}`;
+        if (imgTabsEl) {
+          imgTabsEl.innerHTML = refImages.map((item, i) => `
+            <button type="button" data-ref-img-idx="${i}" class="btn-ref-img-tab px-3 py-1 rounded-xl text-sm font-semibold transition ${i === idx ? "bg-[#2563EB] text-white shadow-xs" : "bg-blue-50 text-blue-900 hover:bg-blue-100"}">
+              ${item.label}
+            </button>
+          `).join("");
+          imgTabsEl.querySelectorAll(".btn-ref-img-tab").forEach(btn => {
+            btn.addEventListener("click", () => showRefImage(Number(btn.dataset.refImgIdx)));
+          });
+        }
+      };
+      showRefImage(0);
 
       // Build numbered issue list (synced 1:1 between Left Blue Boxes and Right Red Callouts)
       let issueSeq = 0;
@@ -2792,6 +2886,14 @@
         missingCard.classList.remove("hidden");
         canvasWrap.classList.add("hidden");
         txtBox.classList.add("hidden");
+        const indicator = document.getElementById("pdf-page-indicator");
+        const btnPrev = document.getElementById("btn-pdf-prev");
+        const btnNext = document.getElementById("btn-pdf-next");
+        if (autoReviewState.totalPages > 0) {
+          indicator.textContent = `미매칭 / ${autoReviewState.totalPages}쪽`;
+          btnPrev.disabled = autoReviewState.currentPdfPage <= 1;
+          btnNext.disabled = autoReviewState.currentPdfPage >= autoReviewState.totalPages;
+        }
       }
 
       // Render Right Red Callout Boxes (synced ①②③...)
@@ -2828,8 +2930,17 @@
     }
 
     function analyzeContractorDocument(docData, fileName) {
-      const { isTxtMode, pdfDoc, totalPages, pagesText, pagesHeaderText } = docData;
+      const {
+        isTxtMode,
+        pdfDoc,
+        totalPages,
+        pagesText,
+        pagesHeaderText,
+        pagesCompactText = pagesText.map(t => compactStr(t)),
+        pagesHeaderCompact = pagesHeaderText.map(t => compactStr(t))
+      } = docData;
       const fullText = pagesText.join("\n").replace(/\s+/g, " ");
+      const fullCompact = pagesCompactText.join("");
       const school = getCurrentSchool();
       const site = getSelectedSite();
 
@@ -2839,13 +2950,15 @@
       autoReviewState.totalPages = totalPages;
       autoReviewState.pagesText = pagesText;
       autoReviewState.pagesHeaderText = pagesHeaderText;
+      autoReviewState.pagesCompactText = pagesCompactText;
+      autoReviewState.pagesHeaderCompact = pagesHeaderCompact;
       autoReviewState.formResults = {};
 
       // 1) Cross-site contamination scan across all pages 1..N
       const crossSiteIssues = detectCrossSiteIssues(pagesText, school, site);
       autoReviewState.crossSiteIssues = crossSiteIssues;
 
-      // 2) Match each of MOE Forms 1~9 and evaluate required fields & attachments
+      // 2) Match each of MOE Forms 1~9 and evaluate required fields & attachments (공백 제거 기준)
       const missingFormLabels = [];
       const missingFieldSummaries = [];
       const missingAttachSummaries = [];
@@ -2854,24 +2967,27 @@
       let missingCount = 0;
 
       for (const spec of MOE_FORMS_SPEC) {
-        const match = matchFormToPages(spec, pagesText, pagesHeaderText);
-        // Scope text: matched pages + neighboring attachment pages, fallback to fullText for attachments
-        let formScopeText = "";
+        const match = matchFormToPages(spec, pagesText, pagesHeaderText, pagesCompactText, pagesHeaderCompact);
+        // Scope text: matched pages + neighboring attachment pages, fallback to fullCompact for attachments
+        let formScopeCompact = "";
         if (match.matchedPages.length > 0) {
           const scopeSet = new Set();
           match.matchedPages.forEach(p => {
             scopeSet.add(p);
             if (p + 1 <= totalPages) scopeSet.add(p + 1);
           });
-          formScopeText = Array.from(scopeSet).map(p => pagesText[p - 1] || "").join(" ");
+          formScopeCompact = Array.from(scopeSet).map(p => pagesCompactText[p - 1] || "").join("");
         }
 
         const missingFields = match.matchedPage
-          ? spec.requiredFields.filter(f => !f.keywords.some(kw => formScopeText.includes(kw)))
+          ? spec.requiredFields.filter(f => !f.keywords.some(kw => formScopeCompact.includes(compactStr(kw))))
           : spec.requiredFields.slice();
 
         const missingAttachments = match.matchedPage
-          ? spec.requiredAttachments.filter(a => !a.keywords.some(kw => formScopeText.includes(kw) || fullText.includes(kw)))
+          ? spec.requiredAttachments.filter(a => !a.keywords.some(kw => {
+              const ckw = compactStr(kw);
+              return formScopeCompact.includes(ckw) || fullCompact.includes(ckw);
+            }))
           : spec.requiredAttachments.slice();
 
         const crossSiteOnForm = crossSiteIssues.filter(cs =>
@@ -2997,12 +3113,8 @@
         : "공문 요청 문구 복사 (별지 제11호)";
       document.getElementById("doc-review-edufine-text").value = edufineText;
 
-      // 6) Auto-select first form with an issue (or Form 1 if all pass)
-      const firstIssueForm = MOE_FORMS_SPEC.find(s => {
-        const st = autoReviewState.formResults[s.num]?.status;
-        return st === "cross_site" || st === "missing" || st === "partial";
-      });
-      selectMoeFormTab(firstIssueForm ? firstIssueForm.num : 1, true);
+      // 6) 기본 별지 제1호부터 즉시 선택 및 우측 PDF 캔버스 렌더링
+      selectMoeFormTab(1, true);
     }
 
     function switchTab(tabName) {
