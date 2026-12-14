@@ -286,21 +286,53 @@ async function resolveRegionCodesWithVWorld(lat, lon, env, domain) {
 
 /**
  * 브이월드 HTTP 520 등 장애 시 대체 경로:
- * 학교 주소(address) 및 시군구 코드(sggCode) -> 법정동코드(sigunguCd, bjdongCd) 조회
- * (행안부 법정동코드 API StanReginCd 우선 시도 -> 미지원 시 sigunguCd 단독 반환)
+ * 1) 학교 주소(address) 또는 시군구 코드(sggCode)에서 sigunguCd 추출
+ * 2) address가 비어 있거나 시·군·구가 없으면 (lat, lon)을 역지오코딩해 한글 주소(시·도/시·군·구/읍·면·동) 획득
+ * 3) 행안부 법정동코드 API(StanReginCd, 기존 API_KEY 재사용)로 10자리 법정동코드(sigunguCd+bjdongCd) 조회
  */
-async function resolveRegionCodesFallback(address, sggCodeParam, env) {
-  const inferred = inferSggFromText(address);
+async function reverseGeocodeInWorker(lat, lon) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&zoom=18&addressdetails=1&accept-language=ko`;
+    const resp = await fetch(url, { headers: { "User-Agent": "SchoolAlertProxy/1.0" } });
+    if (!resp.ok) return "";
+    const data = await resp.json();
+    const a = data.address || {};
+    const parts = [
+      a.province || a.state || a.city,
+      a.city && (a.province || a.state) ? a.city : "",
+      a.county || a.borough || a.district,
+      a.town || a.suburb || a.quarter || a.village || a.neighbourhood,
+    ].filter(Boolean);
+    return parts.join(" ") || data.display_name || "";
+  } catch (e) {
+    return "";
+  }
+}
+
+async function resolveRegionCodesFallback(lat, lon, address, sggCodeParam, env) {
+  let effectiveAddress = String(address || "").trim();
+  let inferred = inferSggFromText(effectiveAddress);
   let sigunguCd = String(sggCodeParam || "").replace(/[^0-9]/g, "").slice(0, 5);
   if (sigunguCd.length !== 5 && inferred) {
     sigunguCd = inferred.sggCode;
   }
+
+  // 주소가 없거나 시군구를 찾지 못했으면 좌표 역지오코딩으로 한글 행정구역명(시·도/시·군·구/동·읍·면) 획득
+  if (sigunguCd.length !== 5 || !/([가-힣0-9]{1,8}(?:동|읍|면|가))/.test(effectiveAddress)) {
+    const revAddr = await reverseGeocodeInWorker(lat, lon);
+    if (revAddr) {
+      effectiveAddress = effectiveAddress ? `${effectiveAddress} ${revAddr}` : revAddr;
+      if (!inferred) inferred = inferSggFromText(revAddr);
+      if (sigunguCd.length !== 5 && inferred) sigunguCd = inferred.sggCode;
+    }
+  }
+
   if (sigunguCd.length !== 5) {
-    return { ok: false, error: "학교 주소에서 5자리 시군구 코드를 판별하지 못했습니다." };
+    return { ok: false, error: `좌표(${lat},${lon}) 및 주소에서 5자리 시군구 코드를 판별하지 못했습니다.` };
   }
 
   // 주소에서 동/읍/면 추출 후 행안부 법정동코드 API 조회 시도 (기존 API_KEY 재사용)
-  const dongMatch = String(address || "").match(/([가-힣0-9]{1,8}(?:동|읍|면|가))/);
+  const dongMatch = effectiveAddress.match(/([가-힣0-9]{1,8}(?:동|읍|면|가))/);
   const queryName = inferred
     ? `${inferred.sidoNm} ${inferred.sggNm}${dongMatch ? " " + dongMatch[1] : ""}`
     : (dongMatch ? dongMatch[1] : "");
@@ -337,7 +369,7 @@ async function resolveRegionCodesFallback(address, sggCodeParam, env) {
     source: "address_sgg_fallback",
     sigunguCd,
     bjdongCd: "",
-    regionName: inferred ? `${inferred.sidoNm} ${inferred.sggNm}` : address,
+    regionName: inferred ? `${inferred.sidoNm} ${inferred.sggNm}` : effectiveAddress,
   };
 }
 
@@ -465,22 +497,36 @@ async function handleSearchSchools(searchParams, env, domain) {
     }, 500);
   }
 
-  // sggCode가 비어 있으면 검색어(예: "화성 청계초", "용산 보광초")에서 시·군·구 자동 추론
-  if (!sggCode) {
+  // sggCode가 비어 있으면 검색어(예: "화성 청계초", "서울보광초등학교")에서 시·군·구 또는 시·도 자동 추론
+  let targetSggCodes = [];
+  if (sggCode) {
+    targetSggCodes = [sggCode];
+    if (!sidoCode) sidoCode = sggCode.slice(0, 2);
+  } else {
     const inferred = inferSggFromText(q);
     if (inferred) {
       sidoCode = inferred.sido;
-      sggCode = inferred.sggCode;
+      targetSggCodes = [inferred.sggCode];
+    } else {
+      // 시·도명만 포함된 경우(예: "서울보광초등학교") 해당 시·도의 전체 시·군·구 일괄 검색
+      const qComp = q.replace(/\s+/g, "");
+      const matchedSido = sidoCode
+        ? SIDO_SGG_LIST.find((s) => s.sido === sidoCode)
+        : SIDO_SGG_LIST.find((s) => {
+            const shortNm = s.sidoNm.replace(/(특별시|광역시|특별자치시|특별자치도|도)$/, "");
+            return qComp.includes(s.sidoNm) || qComp.includes(shortNm);
+          });
+      if (matchedSido) {
+        sidoCode = matchedSido.sido;
+        targetSggCodes = matchedSido.sggs.map(([code]) => code);
+      }
     }
   }
-  if (sggCode && !sidoCode) {
-    sidoCode = sggCode.slice(0, 2);
-  }
 
-  if (!sidoCode || !sggCode) {
+  if (!sidoCode || targetSggCodes.length === 0) {
     return jsonResponse({
       ok: false,
-      error: "학교알리미 조회를 위해 시·도와 시·군·구를 먼저 선택하거나, 검색어에 지역명을 함께 입력해 주세요(예: 화성 청계초, 용산 보광초).",
+      error: "학교알리미 조회를 위해 시·도와 시·군·구를 선택하거나, 검색어에 지역명을 포함해 주세요(예: 서울보광초, 화성 청계초).",
     }, 400);
   }
 
@@ -497,11 +543,20 @@ async function handleSearchSchools(searchParams, env, domain) {
   } else if (qNorm.includes("특수")) {
     targetKinds = ["05"];
   } else {
-    targetKinds = ["02", "03", "04", "05"];
+    targetKinds = targetSggCodes.length > 10 ? ["02"] : ["02", "03", "04", "05"];
   }
 
+  // Cloudflare Workers 서브요청 한도(50회) 내에서 (sggCode x schulKndCode) 병렬 조회
+  const pairs = [];
+  for (const knd of targetKinds) {
+    for (const sc of targetSggCodes) {
+      pairs.push([sc, knd]);
+    }
+  }
+  const cappedPairs = pairs.slice(0, 42);
+
   const results = await Promise.all(
-    targetKinds.map((knd) => fetchSchoolInfoBucket(sidoCode, sggCode, knd, env.SCHOOLINFO_API_KEY))
+    cappedPairs.map(([sc, knd]) => fetchSchoolInfoBucket(sidoCode, sc, knd, env.SCHOOLINFO_API_KEY))
   );
 
   // 강원(51->42), 전북(52->45) 구 코드 자동 폴백
@@ -517,11 +572,10 @@ async function handleSearchSchools(searchParams, env, domain) {
       allSchools.push(item);
     }
   }
-  if (allSchools.length === 0 && (sidoCode === "51" || sidoCode === "52")) {
+  if (allSchools.length === 0 && (sidoCode === "51" || sidoCode === "52") && targetSggCodes.length <= 5) {
     const legacySido = sidoCode === "51" ? "42" : "45";
-    const legacySgg = legacySido + sggCode.slice(2);
     const legacyRes = await Promise.all(
-      targetKinds.map((knd) => fetchSchoolInfoBucket(legacySido, legacySgg, knd, env.SCHOOLINFO_API_KEY))
+      targetKinds.map((knd) => fetchSchoolInfoBucket(legacySido, legacySido + targetSggCodes[0].slice(2), knd, env.SCHOOLINFO_API_KEY))
     );
     for (const r of legacyRes) {
       for (const item of r.rows) {
@@ -539,7 +593,7 @@ async function handleSearchSchools(searchParams, env, domain) {
       source: "schoolinfo.go.kr",
       query: q,
       sidoCode,
-      sggCode,
+      sggCodes: targetSggCodes,
       error: `학교알리미 API 조회 실패 (${errors.slice(0, 2).join(" / ")})`,
     }, 502);
   }
@@ -667,8 +721,8 @@ export default {
           regionName = vw.regionName;
           regionSource = vw.source;
         } else {
-          // 브이월드 HTTP 520 등 장애 시 학교 주소·시군구 코드 기반 안전한 대체 경로로 자동 전환
-          const fb = await resolveRegionCodesFallback(address || schoolName, sggCodeParam, env);
+          // 브이월드 HTTP 520 등 장애 시 좌표 역지오코딩 + 학교 주소·시군구 코드 기반 안전한 대체 경로로 자동 전환
+          const fb = await resolveRegionCodesFallback(lat, lon, address || schoolName, sggCodeParam, env);
           if (!fb.ok) {
             return jsonResponse({
               ok: false,
