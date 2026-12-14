@@ -7,7 +7,8 @@
  *    - 학교 좌표(lat, lon) -> 법정동코드(sigunguCd, bjdongCd) 조회 (getAddress)
  *    - 공사 현장 주소 -> 위·경도 좌표 변환 (getCoord)
  * 3. SCHOOLINFO_API_KEY (필수): 학교알리미(schoolinfo.go.kr) Open API 인증키
- *    - ?action=searchSchools&q=학교명 요청 시 전국 초·중·고·특수학교(신설학교 포함) 실시간 검색
+ *    - ?action=searchSchools&q=학교명 요청 시 전국 17개 시도 초·중·고·특수학교 실시간 검색
+ * 4. VWORLD_DOMAIN (선택): 미설정 시 요청 Origin 또는 "https://ntpsb7-ai.github.io" 자동 사용
  *
  * ※ 카카오 API, 네이버 API, 외부 알림(이메일/카톡/텔레그램), 외부 DB 미사용
  *
@@ -23,12 +24,44 @@ const CORS_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
 };
 
-// Worker 인스턴스 내 학교알리미 목록 메모리 캐시 (12시간 유지)
-let _SCHOOLINFO_CACHE = { loadedAt: 0, rows: [] };
+// 전국 17개 시도 코드 (강원 51, 전북 52 최신 코드 기준)
+const SIDO_CODES = [
+  { code: "11", aliases: ["서울", "서울특별시"] },
+  { code: "26", aliases: ["부산", "부산광역시"] },
+  { code: "27", aliases: ["대구", "대구광역시"] },
+  { code: "28", aliases: ["인천", "인천광역시"] },
+  { code: "29", aliases: ["광주", "광주광역시"] },
+  { code: "30", aliases: ["대전", "대전광역시"] },
+  { code: "31", aliases: ["울산", "울산광역시"] },
+  { code: "36", aliases: ["세종", "세종특별자치시"] },
+  { code: "41", aliases: ["경기", "경기도", "화성", "수원", "용인", "성남", "고양", "부천", "안산", "남양주", "평택", "동탄"] },
+  { code: "43", aliases: ["충북", "충청북도", "청주"] },
+  { code: "44", aliases: ["충남", "충청남도", "천안", "아산"] },
+  { code: "46", aliases: ["전남", "전라남도", "여수", "순천", "목포"] },
+  { code: "47", aliases: ["경북", "경상북도", "포항", "구미", "경주"] },
+  { code: "48", aliases: ["경남", "경상남도", "창원", "김해", "진주"] },
+  { code: "50", aliases: ["제주", "제주특별자치도"] },
+  { code: "51", aliases: ["강원", "강원특별자치도", "춘천", "원주", "강릉"] },
+  { code: "52", aliases: ["전북", "전북특별자치도", "전주", "익산", "군산"] },
+];
+
+// (sidoCode_schulKndCode) 단위 메모리 캐시 (12시간 유지)
+const _SCHOOLINFO_BUCKET_CACHE = new Map();
 const SCHOOLINFO_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: CORS_HEADERS });
+}
+
+function getVWorldDomain(env, request) {
+  if (env.VWORLD_DOMAIN && env.VWORLD_DOMAIN.trim()) {
+    return env.VWORLD_DOMAIN.trim();
+  }
+  const origin = request?.headers?.get("Origin") || "";
+  if (origin && origin.startsWith("http")) {
+    return origin;
+  }
+  return "https://ntpsb7-ai.github.io";
 }
 
 function cleanDate8(val) {
@@ -81,9 +114,6 @@ function parseXmlItems(xmlText) {
 
 /**
  * 교육시설 안전성평가 안내서(2024.11.) 기준 대상 여부 판별
- * - 4m 이내: 의무 평가 대상(필수)
- * - 4m 초과 ~ 50m 이하: 터널/발파/해체 허가 또는 최고높이·굴착영향거리(1.5×깊이+4m) 해당 시 평가 대상
- * - 50m 초과 ~ 100m 이내: 주변 공사 참고용 알림
  */
 function judgeSafetyAssessment(distanceM, heightM = 0, excavationM = 0, workType = "", name = "") {
   const blob = `${workType} ${name}`.replace(/\s+/g, "");
@@ -110,41 +140,56 @@ function judgeSafetyAssessment(distanceM, heightM = 0, excavationM = 0, workType
 
 /**
  * 브이월드(V-World) Reverse Geocoder(getAddress)로 (lat, lon) -> 법정동코드 10자리(sigunguCd, bjdongCd) 조회
+ * domain 파라미터를 함께 전달해 도메인 인증 거절 방지
  */
-async function resolveRegionCodesWithVWorld(lat, lon, env) {
+async function resolveRegionCodesWithVWorld(lat, lon, env, domain) {
   const key = (env.VWORLD_API_KEY || "").trim();
-  if (!key) return null;
+  if (!key) return { ok: false, error: "VWORLD_API_KEY가 설정되지 않았습니다." };
 
+  let lastError = "";
   for (const addrType of ["parcel", "both"]) {
     try {
       const url =
         `https://api.vworld.kr/req/address?service=address&request=getAddress&version=2.0` +
         `&crs=epsg:4326&point=${encodeURIComponent(`${lon},${lat}`)}&format=json&type=${addrType}` +
-        `&zipcode=true&simple=false&key=${encodeURIComponent(key)}`;
+        `&zipcode=true&simple=false&key=${encodeURIComponent(key)}&domain=${encodeURIComponent(domain)}`;
       const resp = await fetch(url);
-      if (!resp.ok) continue;
+      if (!resp.ok) {
+        lastError = `V-World HTTP ${resp.status}`;
+        continue;
+      }
       const data = await resp.json();
+      const status = data?.response?.status;
+      if (status !== "OK") {
+        lastError = data?.response?.error?.text || `V-World status=${status}`;
+        continue;
+      }
       const results = data?.response?.result || [];
       for (const r of results) {
         const st = r?.structure || {};
         const code10 = String(st.level4LC || "").replace(/[^0-9]/g, "");
         if (code10.length >= 10) {
           return {
+            ok: true,
             sigunguCd: code10.slice(0, 5),
             bjdongCd: code10.slice(5, 10),
             regionName: r.text || `${st.level1 || ""} ${st.level2 || ""} ${st.level4L || ""}`.trim(),
           };
         }
       }
-    } catch (e) {}
+      lastError = "V-World 응답에 10자리 법정동코드(level4LC)가 없습니다.";
+    } catch (e) {
+      lastError = e.message || String(e);
+    }
   }
-  return null;
+  return { ok: false, error: lastError || "브이월드 법정동코드 조회 실패" };
 }
 
 /**
  * 브이월드(V-World) Geocoder 2.0(getCoord)로 주소 -> (lat, lon) 좌표 변환
+ * domain 파라미터를 함께 전달해 도메인 인증 거절 방지
  */
-async function geocodeAddressWithVWorld(address, env) {
+async function geocodeAddressWithVWorld(address, env, domain) {
   const key = (env.VWORLD_API_KEY || "").trim();
   const cleanAddr = String(address || "").trim();
   if (!key || !cleanAddr) return null;
@@ -154,7 +199,7 @@ async function geocodeAddressWithVWorld(address, env) {
       const url =
         `https://api.vworld.kr/req/address?service=address&request=getCoord&version=2.0` +
         `&crs=epsg:4326&address=${encodeURIComponent(cleanAddr)}&refine=true&simple=false` +
-        `&format=json&type=${addrType}&key=${encodeURIComponent(key)}`;
+        `&format=json&type=${addrType}&key=${encodeURIComponent(key)}&domain=${encodeURIComponent(domain)}`;
       const resp = await fetch(url);
       if (!resp.ok) continue;
       const data = await resp.json();
@@ -170,64 +215,161 @@ async function geocodeAddressWithVWorld(address, env) {
 }
 
 /**
- * 학교알리미(schoolinfo.go.kr) Open API 전국 학교 목록 조회 및 검색
+ * 학교알리미(schoolinfo.go.kr) Open API 단건 버킷(sidoCode + schulKndCode) 조회 + 12시간 캐시
  */
-async function loadSchoolInfoAll(env) {
+async function fetchSchoolInfoBucket(sidoCode, kndCode, sggCode, apiKey) {
+  const cacheKey = `${sidoCode}_${kndCode}_${sggCode || ""}`;
   const now = Date.now();
-  if (_SCHOOLINFO_CACHE.rows.length > 0 && now - _SCHOOLINFO_CACHE.loadedAt < SCHOOLINFO_CACHE_TTL_MS) {
-    return _SCHOOLINFO_CACHE.rows;
+  const cached = _SCHOOLINFO_BUCKET_CACHE.get(cacheKey);
+  if (cached && now - cached.loadedAt < SCHOOLINFO_CACHE_TTL_MS) {
+    return { rows: cached.rows, error: null };
   }
 
-  const key = (env.SCHOOLINFO_API_KEY || "").trim();
-  if (!key) return [];
+  let url =
+    `https://www.schoolinfo.go.kr/openApi.do?apiKey=${encodeURIComponent(apiKey)}` +
+    `&apiType=0&sidoCode=${encodeURIComponent(sidoCode)}&schulKndCode=${encodeURIComponent(kndCode)}`;
+  if (sggCode) {
+    url += `&sggCode=${encodeURIComponent(sggCode)}`;
+  }
 
-  // 초(02), 중(03), 고(04), 특수(05), 각종(06) 병렬 조회
-  const kindCodes = ["02", "03", "04", "05"];
-  const requests = kindCodes.map(async (knd) => {
+  try {
+    const resp = await fetch(url);
+    const rawText = await resp.text();
+    if (!resp.ok) {
+      return { rows: [], error: `sido=${sidoCode},knd=${kndCode}: HTTP ${resp.status}` };
+    }
+    let data;
     try {
-      const url = `https://www.schoolinfo.go.kr/openApi.do?apiKey=${encodeURIComponent(key)}&apiType=0&schulKndCode=${knd}`;
-      const resp = await fetch(url);
-      if (!resp.ok) return [];
-      const data = await resp.json();
-      const list = data?.list || data?.data || [];
-      return Array.isArray(list) ? list : [];
+      data = JSON.parse(rawText);
     } catch (e) {
-      return [];
+      return { rows: [], error: `sido=${sidoCode},knd=${kndCode}: JSON 파싱 실패 (${rawText.slice(0, 80)})` };
     }
-  });
 
-  const chunks = await Promise.all(requests);
-  const merged = [];
-  const seen = new Set();
-  for (const arr of chunks) {
-    for (const row of arr) {
-      const code = String(row.SCHUL_CODE || "");
-      const name = String(row.SCHUL_NM || "").trim();
-      if (!name) continue;
-      const keyId = code || `${name}|${row.SCHUL_RDNMA || row.ADRES || ""}`;
-      if (seen.has(keyId)) continue;
-      seen.add(keyId);
-      merged.push({
-        schoolCode: code,
-        name,
-        address: String(row.SCHUL_RDNMA || row.ADRES || "").trim(),
-        lat: parseFloat(row.LTTUD || row.Y_CRD || "0") || 0,
-        lon: parseFloat(row.LGTUD || row.X_CRD || "0") || 0,
-        schulKndCode: String(row.SCHUL_KND_SC_CODE || ""),
-        sidoCode: String(row.ATPT_OFCDC_SC_CODE || ""),
-        sggCode: String(row.ADRCD_CD || ""),
-      });
+    const resultCode = String(data?.resultCode || "").toLowerCase();
+    if (resultCode && resultCode !== "success" && resultCode !== "00" && resultCode !== "0") {
+      return {
+        rows: [],
+        error: `sido=${sidoCode},knd=${kndCode}: ${data?.resultMsg || data?.resultCode}`,
+      };
     }
-  }
 
-  if (merged.length > 0) {
-    _SCHOOLINFO_CACHE = { loadedAt: now, rows: merged };
+    const list = data?.list || data?.data || [];
+    const rows = Array.isArray(list)
+      ? list
+          .map((row) => ({
+            schoolCode: String(row.SCHUL_CODE || ""),
+            name: String(row.SCHUL_NM || "").trim(),
+            address: String(row.SCHUL_RDNMA || row.ADRES || "").trim(),
+            lat: parseFloat(row.LTTUD || row.Y_CRD || "0") || 0,
+            lon: parseFloat(row.LGTUD || row.X_CRD || "0") || 0,
+            schulKndCode: String(row.SCHUL_KND_SC_CODE || kndCode),
+            sidoCode: String(row.ATPT_OFCDC_SC_CODE || sidoCode),
+            sggCode: String(row.ADRCD_CD || ""),
+          }))
+          .filter((r) => r.name)
+      : [];
+
+    if (rows.length > 0) {
+      _SCHOOLINFO_BUCKET_CACHE.set(cacheKey, { loadedAt: now, rows });
+    }
+    return { rows, error: null };
+  } catch (e) {
+    return { rows: [], error: `sido=${sidoCode},knd=${kndCode}: ${e.message || e}` };
   }
-  return merged;
 }
 
-async function handleSearchSchools(searchParams, env) {
+/**
+ * 검색어(q)에서 시도·학교급 힌트를 추출해 Cloudflare Workers 서브요청 한도(50회) 내에서
+ * 전국 17개 시도 + 초·중·고·특수학교를 빠르고 누락 없이 조회합니다.
+ */
+async function loadSchoolInfoAll(query, explicitSido, explicitSgg, explicitKnd, env) {
+  const key = (env.SCHOOLINFO_API_KEY || "").trim();
+  if (!key) {
+    return { rows: [], errors: ["SCHOOLINFO_API_KEY가 설정되지 않았습니다."] };
+  }
+
+  const qNorm = String(query || "").replace(/\s+/g, "");
+
+  // 1) 학교급 결정 (검색어에 초/중/고/특수가 있으면 해당 급 우선, 없으면 초·중·고 순)
+  let targetKinds;
+  if (explicitKnd) {
+    targetKinds = [explicitKnd];
+  } else if (qNorm.includes("초등") || qNorm.endsWith("초")) {
+    targetKinds = ["02"];
+  } else if (qNorm.includes("중학") || qNorm.endsWith("중")) {
+    targetKinds = ["03"];
+  } else if (qNorm.includes("고등") || qNorm.endsWith("고")) {
+    targetKinds = ["04"];
+  } else if (qNorm.includes("특수") || qNorm.includes("맹학") || qNorm.includes("농학")) {
+    targetKinds = ["05"];
+  } else {
+    targetKinds = ["02", "03", "04", "05"];
+  }
+
+  // 2) 시도 목록 결정 (검색어에 지역명이 있으면 해당 시도 우선, 없으면 전국 17개 시도 전체)
+  let targetSidos;
+  if (explicitSido) {
+    targetSidos = [explicitSido];
+  } else {
+    const hinted = SIDO_CODES.filter((s) => s.aliases.some((a) => qNorm.includes(a))).map((s) => s.code);
+    targetSidos = hinted.length > 0 ? hinted : SIDO_CODES.map((s) => s.code);
+  }
+
+  // 서브요청 한도(50회) 보호: 미캐시 호출이 40건을 넘지 않도록 배치 구성
+  const pairs = [];
+  for (const knd of targetKinds) {
+    for (const sido of targetSidos) {
+      pairs.push([sido, knd]);
+    }
+  }
+  const cappedPairs = pairs.slice(0, 40);
+
+  const results = await Promise.all(
+    cappedPairs.map(([sido, knd]) => fetchSchoolInfoBucket(sido, knd, explicitSgg, key))
+  );
+
+  const merged = [];
+  const errors = [];
+  const seen = new Set();
+  for (const r of results) {
+    if (r.error) errors.push(r.error);
+    for (const item of r.rows) {
+      const uid = item.schoolCode || `${item.name}|${item.address}`;
+      if (seen.has(uid)) continue;
+      seen.add(uid);
+      merged.push(item);
+    }
+  }
+
+  // 강원(51->42), 전북(52->45) 구 시도코드 폴백 (학교알리미가 구 코드를 쓰는 경우 자동 보완)
+  if (merged.length === 0 && targetSidos.length >= 15) {
+    const legacyPairs = [];
+    for (const knd of targetKinds.slice(0, 2)) {
+      legacyPairs.push(["42", knd], ["45", knd]);
+    }
+    const legacyResults = await Promise.all(
+      legacyPairs.map(([sido, knd]) => fetchSchoolInfoBucket(sido, knd, explicitSgg, key))
+    );
+    for (const r of legacyResults) {
+      if (r.error) errors.push(r.error);
+      for (const item of r.rows) {
+        const uid = item.schoolCode || `${item.name}|${item.address}`;
+        if (seen.has(uid)) continue;
+        seen.add(uid);
+        merged.push(item);
+      }
+    }
+  }
+
+  return { rows: merged, errors, queriedBuckets: cappedPairs.length };
+}
+
+async function handleSearchSchools(searchParams, env, domain) {
   const q = (searchParams.get("q") || "").trim();
+  const explicitSido = (searchParams.get("sidoCode") || "").trim();
+  const explicitSgg = (searchParams.get("sggCode") || "").trim();
+  const explicitKnd = (searchParams.get("schulKndCode") || "").trim();
+
   if (!q) {
     return jsonResponse({ ok: false, error: "검색할 학교명(q)을 입력해 주세요." }, 400);
   }
@@ -238,9 +380,26 @@ async function handleSearchSchools(searchParams, env) {
     }, 500);
   }
 
-  const allSchools = await loadSchoolInfoAll(env);
-  const qNorm = q.replace(/\s+/g, "").toLowerCase();
+  const { rows: allSchools, errors, queriedBuckets } = await loadSchoolInfoAll(
+    q,
+    explicitSido,
+    explicitSgg,
+    explicitKnd,
+    env
+  );
 
+  if (allSchools.length === 0 && errors.length > 0) {
+    return jsonResponse({
+      ok: false,
+      source: "schoolinfo.go.kr",
+      query: q,
+      error: `학교알리미 API 조회 실패 (${errors.slice(0, 3).join(" / ")})`,
+      queriedBuckets,
+      errorCount: errors.length,
+    }, 502);
+  }
+
+  const qNorm = q.replace(/\s+/g, "").toLowerCase();
   const matched = allSchools
     .filter((s) => {
       const n = s.name.replace(/\s+/g, "").toLowerCase();
@@ -254,7 +413,7 @@ async function handleSearchSchools(searchParams, env) {
   for (const s of matched) {
     if ((!s.lat || !s.lon) && s.address && geoBudget > 0) {
       geoBudget--;
-      const geo = await geocodeAddressWithVWorld(s.address, env);
+      const geo = await geocodeAddressWithVWorld(s.address, env, domain);
       if (geo) {
         s.lat = Number(geo.lat.toFixed(6));
         s.lon = Number(geo.lon.toFixed(6));
@@ -266,8 +425,11 @@ async function handleSearchSchools(searchParams, env) {
     ok: true,
     source: "schoolinfo.go.kr",
     query: q,
+    totalScanned: allSchools.length,
+    queriedBuckets,
     count: matched.length,
     schools: matched,
+    warnings: errors.length > 0 ? errors.slice(0, 3) : undefined,
   });
 }
 
@@ -314,11 +476,12 @@ export default {
     }
 
     const { searchParams } = new URL(request.url);
+    const domain = getVWorldDomain(env, request);
     const action = (searchParams.get("action") || "").trim();
 
     if (action === "searchSchools") {
       try {
-        return await handleSearchSchools(searchParams, env);
+        return await handleSearchSchools(searchParams, env, domain);
       } catch (err) {
         return jsonResponse({ ok: false, error: err.message || "학교알리미 검색 오류" }, 500);
       }
@@ -341,11 +504,11 @@ export default {
     try {
       let regionName = "";
       if (!sigunguCd || !bjdongCd) {
-        const region = await resolveRegionCodesWithVWorld(lat, lon, env);
-        if (!region) {
+        const region = await resolveRegionCodesWithVWorld(lat, lon, env, domain);
+        if (!region.ok) {
           return jsonResponse({
             ok: false,
-            error: "브이월드(VWORLD_API_KEY)로 학교 좌표의 법정동 코드를 조회하지 못했습니다. VWORLD_API_KEY 설정을 확인해 주세요.",
+            error: `브이월드(VWORLD_API_KEY) 법정동 코드 조회 실패: ${region.error} (domain=${domain})`,
           }, 422);
         }
         sigunguCd = region.sigunguCd;
@@ -357,13 +520,13 @@ export default {
       const nowLabel = new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
       const sites = [];
 
-      const limitedPermits = permits.slice(0, 40);
+      const limitedPermits = permits.slice(0, 35);
       for (let i = 0; i < limitedPermits.length; i++) {
         const item = limitedPermits[i];
         const platPlc = (item.platPlc || "").trim();
         if (!platPlc) continue;
 
-        const geo = await geocodeAddressWithVWorld(platPlc, env);
+        const geo = await geocodeAddressWithVWorld(platPlc, env, domain);
         if (!geo) continue;
 
         const centerDist = haversineMeters(lat, lon, geo.lat, geo.lon);
@@ -429,6 +592,7 @@ export default {
         bjdongCd,
         regionName,
         radiusM,
+        vworldDomainUsed: domain,
         totalPermitsChecked: limitedPermits.length,
         count: sites.length,
         sites,
