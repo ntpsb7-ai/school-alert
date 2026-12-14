@@ -103,14 +103,37 @@ def make_fallback_parcel_geojson(lon: float, lat: float, half_size_m: float = 20
     return mapping(_reproject(rect_m, _TO_4326))
 
 
-def judge_safety_assessment(distance_m: float, height_m: float = 0.0, excavation_m: float = 0.0) -> dict:
-    """교육시설 안전성평가 운영 기준 제4조에 따라 대상 여부를 판별합니다.
-    - 4m 이내: 규모 무관 평가 대상
-    - 4m 초과 ~ 50m 이하: 이격거리 < 최고높이 또는 이격거리 < (1.5 * 굴착깊이 + 4.0m) 이면 평가 대상
+def judge_safety_assessment(
+    distance_m: float,
+    height_m: float = 0.0,
+    excavation_m: float = 0.0,
+    work_type: str = "",
+    name: str = "",
+) -> dict:
+    """교육시설 안전성평가 안내서(2024.11.) 및 운영 기준 제4조에 따라 대상 여부를 판별합니다.
+    - 4m 이내: 규모·공종 무관 의무 평가 대상(필수)
+    - 4m 초과 ~ 50m 이하:
+      * 터널 공사 / 발파공사: 평가 대상
+      * 건축물 해체공사(해체 허가): 평가 대상 / (해체 신고): 영향거리 산정
+      * 이격거리 < 최고높이 또는 이격거리 < (1.5 × 굴착깊이 + 4.0m): 평가 대상
+    - 50m 초과 ~ 100m 이내: 주변 공사 참고용 알림
     """
+    blob = f"{work_type} {name}".replace(" ", "")
     if distance_m <= 4.0:
-        return {"is_target": True, "level": "target", "reason": "학교 담장(부지 경계) 4m 이내 모든 건설공사"}
+        return {"is_target": True, "level": "target", "reason": "학교 담장(부지 경계) 4m 이내 모든 건설공사 (의무 대상)"}
     if distance_m <= 50.0:
+        if "터널" in blob or "발파" in blob:
+            return {
+                "is_target": True,
+                "level": "target",
+                "reason": "4m 초과 50m 이하 구간 — 터널·발파공사 해당 (안전성평가 대상)",
+            }
+        if ("해체허가" in blob) or ("해체" in blob and "허가" in blob and "신고" not in blob):
+            return {
+                "is_target": True,
+                "level": "target",
+                "reason": "4m 초과 50m 이하 구간 — 건축물 해체 허가 대상 공사 (안전성평가 대상)",
+            }
         if height_m > 0 and distance_m < height_m:
             return {"is_target": True, "level": "target", "reason": f"4m 초과 50m 이하 구간 (최고높이 {height_m}m 미만 영향거리)"}
         exc_limit = round(1.5 * excavation_m + 4.0, 1) if excavation_m > 0 else 0.0
@@ -120,7 +143,13 @@ def judge_safety_assessment(distance_m: float, height_m: float = 0.0, excavation
                 "level": "target",
                 "reason": f"4m 초과 50m 이하 구간 (굴착영향거리 1.5×{excavation_m}+4.0={exc_limit}m 미만)",
             }
-    return {"is_target": False, "level": "advisory", "reason": "법적 비대상 (주변 공사 참고 알림)"}
+        if "해체신고" in blob or "해체" in blob or "철거" in blob:
+            return {
+                "is_target": False,
+                "level": "advisory",
+                "reason": "해체 신고 공사 — 영향거리(최고높이·굴착) 미해당 (참고용 알림)",
+            }
+    return {"is_target": False, "level": "advisory", "reason": "법적 비대상 (100m 이내 주변 공사 참고용 알림)"}
 
 
 def check_koies_updates() -> dict:
@@ -333,44 +362,17 @@ def nominatim_geocode(address: str) -> tuple[float, float] | None:
     return None
 
 
-def kakao_geocode(address: str, api_key: str) -> tuple[float, float] | None:
-    """카카오 로컬 주소 검색 API로 지번/도로명 주소를 (lon, lat) 좌표로 변환합니다."""
-    addr = (address or "").strip()
-    if not (api_key and addr):
-        return None
-    url = "https://dapi.kakao.com/v2/local/search/address.json"
-    headers = {"Authorization": f"KakaoAK {api_key.strip()}"}
-    params = {"query": addr}
-    try:
-        resp = requests.get(url, headers=headers, params=params, timeout=15)
-        resp.raise_for_status()
-        docs = resp.json().get("documents") or []
-        if docs:
-            return float(docs[0]["x"]), float(docs[0]["y"])
-    except Exception as exc:
-        print(f"[WARN] 카카오 지오코딩 실패 ({addr}): {exc}")
-    return None
-
-
 def geocode_address(
     address: str,
     vworld_key: str,
     addr_type: str = "PARCEL",
-    kakao_key: str = "",
 ) -> tuple[float, float] | None:
-    """카카오(최우선) → (카카오 키 없을 시 브이월드) → Nominatim 순으로 주소를 (lon, lat) 변환합니다."""
+    """브이월드(VWORLD_API_KEY 최우선) → Nominatim 폴백 순으로 주소를 (lon, lat) 변환합니다."""
     addr = (address or "").strip()
     if not addr:
         return None
     if addr in _GEOCODE_CACHE:
         return _GEOCODE_CACHE[addr]
-    if kakao_key:
-        res = kakao_geocode(addr, kakao_key)
-        if res:
-            _GEOCODE_CACHE[addr] = res
-            return res
-        # 카카오 키가 설정된 환경(GitHub Actions 등)에서는 해외 차단/지연이 잦은 브이월드 재시도를 생략합니다.
-        return nominatim_geocode(addr)
     if vworld_key and not _VWORLD_GEO_DISABLED:
         res = vworld_geocode(addr, vworld_key, addr_type=addr_type)
         if res:
@@ -582,12 +584,11 @@ def build_sites_from_archhub(
     vworld_domain: str,
     max_distance_m: float,
     now_short: str,
-    kakao_key: str = "",
 ) -> list[dict[str, Any]]:
-    """건축HUB 인허가 목록을 지오코딩·300m 사전필터·지적도 매칭·거리 계산 후 실제 지도(Leaflet) 포맷으로 변환합니다."""
+    """건축HUB 인허가 목록을 브이월드 지오코딩·사전필터·지적도 매칭·거리 계산 후 실제 지도(Leaflet) 포맷으로 변환합니다."""
     school_center = shape(school_geojson).centroid
     school_lon, school_lat = school_center.x, school_center.y
-    prefilter_m = max(300.0, max_distance_m + 150.0)
+    prefilter_m = max(250.0, max_distance_m + 150.0)
 
     sites: list[dict[str, Any]] = []
     for idx, item in enumerate(permits, start=1):
@@ -596,7 +597,7 @@ def build_sites_from_archhub(
         if not plat_plc:
             continue
 
-        coords = geocode_address(plat_plc, vworld_key, addr_type="PARCEL", kakao_key=kakao_key)
+        coords = geocode_address(plat_plc, vworld_key, addr_type="PARCEL")
         if not coords:
             continue
         site_lon, site_lat = coords
@@ -633,7 +634,7 @@ def build_sites_from_archhub(
         site_manager = (item.get("siteMngrNm") or "").strip() or "현장대리인 확인 필요"
         contact = (item.get("telNo") or "").strip() or "관할 지자체·시공사 확인 필요"
 
-        judgment = judge_safety_assessment(dist_m, height_m, excavation_m)
+        judgment = judge_safety_assessment(dist_m, height_m, excavation_m, work_type=arch_gb, name=bld_nm)
         sites.append(
             {
                 "id": f"site-{idx}",
@@ -659,7 +660,7 @@ def build_sites_from_archhub(
                 "boundaryLatLng": to_wgs84_latlng_polygon(site_geojson),
                 "closestLine": compute_closest_line_latlng(school_geojson, site_geojson),
                 "detectedAt": now_short,
-                "channel": "이메일 자동 알림 대기" if judgment["is_target"] else "주변 참고 알림 대상",
+                "channel": "사이트 자동 알림함 (평가 대상)" if judgment["is_target"] else "사이트 자동 알림함 (100m 이내 참고)",
                 "read": False,
                 "_judgment": judgment,
             }
@@ -816,12 +817,11 @@ def build_sites_from_road_occupancy(
     vworld_domain: str,
     max_distance_m: float,
     now_short: str,
-    kakao_key: str = "",
 ) -> list[dict[str, Any]]:
-    """도로점용·굴착 허가 건의 좌표를 조회해 300m 사전필터 후 학교 경계 150m 이내 건을 '도로굴착' 포맷으로 변환합니다."""
+    """도로점용·굴착 허가 건의 좌표를 브이월드로 조회해 학교 경계 100m 이내 건을 '도로굴착' 포맷으로 변환합니다."""
     school_center = shape(school_geojson).centroid
     school_lon, school_lat = school_center.x, school_center.y
-    prefilter_m = max(300.0, max_distance_m + 150.0)
+    prefilter_m = max(250.0, max_distance_m + 150.0)
 
     sites: list[dict[str, Any]] = []
     for idx, item in enumerate(permits, start=1):
@@ -837,7 +837,7 @@ def build_sites_from_road_occupancy(
         if not (site_lat and site_lon):
             if not addr:
                 continue
-            coords = geocode_address(addr, vworld_key, addr_type="ROAD", kakao_key=kakao_key)
+            coords = geocode_address(addr, vworld_key, addr_type="ROAD")
             if not coords:
                 continue
             site_lon, site_lat = coords
@@ -1189,9 +1189,9 @@ def load_schools_config(sample_only: bool) -> list[dict[str, Any]]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="학교앞공사알리미 데이터 수집 및 안전성평가 자동화")
     parser.add_argument("--sample", action="store_true", help="schools_config.json의 첫 번째 샘플 학교 1곳만 실행")
-    parser.add_argument("--dry-run", action="store_true", help="data.json 덮어쓰기 및 이메일/Drive 전송 없이 콘솔 출력만 수행")
+    parser.add_argument("--dry-run", action="store_true", help="data.json 덮어쓰기 없이 콘솔 출력만 수행")
     parser.add_argument("--mock", action="store_true", help="API 키 없이 오프라인 모의 데이터로 거리계산·PDF 생성 테스트")
-    parser.add_argument("--max-distance", type=float, default=150.0, help="감지 반경 최대 거리(m), 기본 150m")
+    parser.add_argument("--max-distance", type=float, default=100.0, help="감지 반경 최대 거리(m), 기본 100m")
     args = parser.parse_args()
 
     load_dotenv_file()
@@ -1201,6 +1201,15 @@ def main() -> None:
     now_short = now_dt.strftime("%Y-%m-%d %H:%M")
 
     data = json.loads(DATA_PATH.read_text(encoding="utf-8")) if DATA_PATH.exists() else {"schools": [], "updateSources": []}
+    # 직전 data.json의 학교별 현장 스냅샷을 저장해 중복 알림 방지(id + 상태/거리 변경 시에만 신규 알림)
+    prev_sites_index: dict[tuple[str, str], dict[str, Any]] = {}
+    for prev_school in data.get("schools", []):
+        sid = str(prev_school.get("id", ""))
+        for prev_site in prev_school.get("sites", []):
+            key = f"{(prev_site.get('address') or '').strip()}|{(prev_site.get('name') or '').strip()}"
+            if key != "|":
+                prev_sites_index[(sid, key)] = prev_site
+
     data["lastSync"] = now_str
 
     # 1. 한국교육시설안전원 최신 자료 점검
@@ -1213,7 +1222,6 @@ def main() -> None:
 
     data_go_kr_key = os.getenv("DATA_GO_KR_KEY", "")
     cals_api_key = os.getenv("CALS_API_KEY", "")
-    kakao_key = os.getenv("KAKAO_REST_API_KEY", "")
     vworld_key = os.getenv("VWORLD_API_KEY", "")
     vworld_domain = os.getenv("VWORLD_DOMAIN", "http://localhost")
     schoolinfo_key = os.getenv("SCHOOLINFO_API_KEY", "")
@@ -1257,12 +1265,12 @@ def main() -> None:
         print(
             f"[INFO] 실데이터 조회 모드 (DATA_GO_KR_KEY={'ON' if data_go_kr_key else 'OFF'}, "
             f"CALS_API_KEY={'ON' if cals_api_key else 'OFF'}, "
-            f"KAKAO_REST_API_KEY={'ON' if kakao_key else 'OFF'}, 대상 학교 {len(school_configs)}곳)"
+            f"VWORLD_API_KEY={'ON' if vworld_key else 'OFF'}, 대상 학교 {len(school_configs)}곳, 반경 {args.max_distance}m)"
         )
         if not cals_api_key:
             print("[INFO] CALS_API_KEY 미설정 — 건설CALS 도로점용허가 조회 건너뜀")
-        if not kakao_key and not vworld_key:
-            print("[INFO] KAKAO_REST_API_KEY·VWORLD_API_KEY 미설정 — 주소 지오코딩은 Nominatim 폴백으로 진행합니다.")
+        if not vworld_key:
+            print("[INFO] VWORLD_API_KEY 미설정 — 주소 지오코딩은 Nominatim 폴백으로 진행합니다.")
         for cfg in school_configs:
             meta = fetch_schoolinfo_metadata(cfg, schoolinfo_key)
             school_name = meta.get("name") or cfg["name"]
@@ -1271,7 +1279,7 @@ def main() -> None:
             lat = float(meta.get("lat") or cfg.get("lat") or 0.0)
 
             if not (lon and lat):
-                geocoded = geocode_address(cfg.get("parcelAddress") or school_addr, vworld_key, kakao_key=kakao_key)
+                geocoded = geocode_address(cfg.get("parcelAddress") or school_addr, vworld_key)
                 if geocoded:
                     lon, lat = geocoded
 
@@ -1310,10 +1318,9 @@ def main() -> None:
                 vworld_domain=vworld_domain,
                 max_distance_m=args.max_distance,
                 now_short=now_short,
-                kakao_key=kakao_key,
             )
 
-            # 건설CALS 도로점용허가내용 목록 API 조회 및 150m 이내 '도로굴착' 병합 (CALS_API_KEY 없을 시 건너뜀)
+            # 건설CALS 도로점용허가내용 목록 API 조회 및 100m 이내 '도로굴착' 병합 (CALS_API_KEY 없을 시 건너뜀)
             if cals_api_key:
                 region_tokens = [tok for tok in (school_addr.split()[:2]) if tok] or ["화성"]
                 road_keywords = list(dict.fromkeys([t.replace("경기도", "경기").replace("화성시", "화성") for t in region_tokens] + ["화성"]))
@@ -1328,12 +1335,28 @@ def main() -> None:
                     vworld_domain=vworld_domain,
                     max_distance_m=args.max_distance,
                     now_short=now_short,
-                    kakao_key=kakao_key,
                 )
             else:
                 road_sites = []
 
             sites = sorted(arch_sites + road_sites, key=lambda s: s["distanceM"])
+
+            # 직전 data.json과 비교해 동일 현장 중복 알림 방지 (상태·거리 변경 시에만 신규 알림 처리)
+            school_id_str = str(cfg["id"])
+            for site in sites:
+                dedup_k = f"{(site.get('address') or '').strip()}|{(site.get('name') or '').strip()}"
+                prev = prev_sites_index.get((school_id_str, dedup_k))
+                if prev:
+                    same_status = (prev.get("status") == site.get("status"))
+                    same_dist = abs(float(prev.get("distanceM", -999)) - float(site.get("distanceM", 0))) < 0.5
+                    if same_status and same_dist:
+                        site["id"] = prev.get("id", site["id"])
+                        site["detectedAt"] = prev.get("detectedAt", site["detectedAt"])
+                        site["read"] = bool(prev.get("read", True))
+                    else:
+                        site["id"] = prev.get("id", site["id"])
+                        site["read"] = False
+                        site["detectedAt"] = now_short
 
             if sites:
                 print(
@@ -1369,11 +1392,9 @@ def main() -> None:
     if updated_schools:
         data["schools"] = updated_schools
 
-    if target_alerts and not args.dry_run and not args.mock:
-        send_email_alert(
-            subject=f"[학교앞공사알리미] 안전성평가 대상 현장 {len(target_alerts)}건 감지",
-            body="다음 학교 주변에서 안전성평가 대상 공사가 감지되었습니다.\n\n" + "\n".join(target_alerts),
-        )
+    # 외부 앱/이메일 알림 발송 비활성화 — 감지된 모든 공사는 data.json에 기록되어 웹사이트 내 '자동 알림함'에서만 표시됩니다.
+    if target_alerts:
+        print(f"[SITE ALERT] 웹사이트 자동 알림함 기록 대상 {len(target_alerts)}건 (외부 이메일 발송 비활성화)")
 
     if args.dry_run:
         print(f"[DRY-RUN] data.json 저장 생략 | 학교 {len(data.get('schools', []))}곳 | 기상특보: {weather_alert['title']}")
