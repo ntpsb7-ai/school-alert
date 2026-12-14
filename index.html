@@ -97,44 +97,73 @@
   <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-white border-r border-slate-200/80 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
     <!-- Top Section: Brand + School Search/Select + Vertical Nav -->
     <div class="p-5 space-y-6 overflow-y-auto flex-1">
-      <!-- ① Brand Home Button -->
-      <div class="flex items-center justify-between gap-2">
-        <button id="btn-brand-home" type="button" class="flex items-center gap-3 cursor-pointer text-left hover:opacity-85 transition focus:outline-none" title="처음 화면으로 이동">
-          <div class="w-11 h-11 rounded-2xl bg-[#2563EB] text-white flex items-center justify-center shadow-sm shrink-0">
-            <i data-lucide="shield-check" class="w-6 h-6"></i>
+      <!-- ① Brand Home Button + Active / Home School Display -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <button id="btn-brand-home" type="button" class="flex items-center gap-3 cursor-pointer text-left hover:opacity-85 transition focus:outline-none" title="처음 화면으로 이동">
+            <div class="w-11 h-11 rounded-2xl bg-[#2563EB] text-white flex items-center justify-center shadow-sm shrink-0">
+              <i data-lucide="shield-check" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <h1 class="text-xl font-extrabold text-[#0F2544] tracking-tight leading-tight">학교앞공사알리미</h1>
+            </div>
+          </button>
+          <button id="btn-close-mobile-menu" type="button" class="lg:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100" aria-label="메뉴 닫기">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- 로고 바로 아래 현재 조회 학교 / 내 근무학교 상시 표기 -->
+        <div id="sidebar-active-school-card" class="rounded-2xl bg-blue-50/80 border border-blue-200/80 px-3.5 py-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="active-school-display-name" class="text-base font-extrabold text-[#0F2544] truncate">-</span>
+            <span id="active-school-role-badge" class="px-2 py-0.5 rounded-full text-sm font-bold bg-[#2563EB] text-white shrink-0">근무학교</span>
           </div>
-          <div>
-            <h1 class="text-xl font-extrabold text-[#0F2544] tracking-tight leading-tight">학교앞공사알리미</h1>
+          <div id="home-school-return-row" class="hidden flex items-center justify-between gap-1.5 pt-1 border-t border-blue-200/70 text-sm">
+            <span id="home-school-return-label" class="text-slate-600 truncate">내 근무학교: -</span>
+            <button id="btn-return-home-school" type="button" class="font-bold text-[#2563EB] hover:underline shrink-0">돌아가기</button>
           </div>
-        </button>
-        <button id="btn-close-mobile-menu" type="button" class="lg:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100" aria-label="메뉴 닫기">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+          <button id="btn-set-home-school" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-sm font-semibold bg-white text-[#2563EB] border border-blue-200 hover:bg-blue-100/70 transition">
+            <i data-lucide="home" class="w-4 h-4"></i>
+            <span id="btn-set-home-school-text">내 근무학교로 지정(저장)</span>
+          </button>
+        </div>
       </div>
 
-      <!-- ② Searchable School Selector + Favorite + Add School Button -->
+      <!-- ② Unified Nationwide School Search + Top-3 Frequent Schools -->
       <div class="rounded-2xl bg-[#F2F5FA] border border-slate-200/80 p-3.5 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
-          <label for="school-search-input" class="text-sm font-bold text-slate-700">모니터링 학교</label>
+          <label for="school-search-input" class="text-sm font-bold text-slate-700">전국 학교 검색</label>
           <button id="btn-toggle-fav-school" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-sm font-semibold text-amber-700 bg-white border border-slate-200/80 hover:bg-amber-50 transition" title="현재 학교 즐겨찾기">
             <span id="fav-star-icon">☆</span>
             <span>즐겨찾기</span>
           </button>
         </div>
 
+        <!-- 단일 통합 검색창 (학교알리미 전국 실시간 자동완성) -->
         <div class="relative">
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input id="school-search-input" type="text" placeholder="학교명 검색..." class="w-full text-sm bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <input id="school-search-input" type="text" autocomplete="off" placeholder="학교명 입력 (예: 서울반포초)" class="w-full text-sm bg-white border border-slate-200 rounded-xl pl-9 pr-14 py-2 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <button id="btn-unified-school-search" type="button" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg text-sm font-bold bg-[#0F2544] text-white hover:bg-slate-800 transition">검색</button>
         </div>
 
-        <label for="school-select" class="sr-only">학교 선택</label>
-        <select id="school-select" class="w-full text-base font-semibold bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
-        </select>
+        <!-- 보조 시·도 / 시·군·구 필터 (학교알리미 정밀 조회용) -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <select id="sidebar-sido-select" aria-label="시도 필터" class="w-full text-sm font-medium bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          <select id="sidebar-sgg-select" aria-label="시군구 필터" class="w-full text-sm font-medium bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+        </div>
 
-        <button id="btn-open-add-school" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold text-[#2563EB] bg-blue-50/90 border border-blue-200/80 hover:bg-blue-100 transition" title="모니터링 학교 추가">
-          <i data-lucide="plus" class="w-4 h-4"></i>
-          <span>학교 추가</span>
-        </button>
+        <!-- 실시간 자동완성 드롭다운 결과 목록 -->
+        <div id="school-search-dropdown" class="hidden max-h-56 overflow-y-auto rounded-xl bg-white border border-blue-200 shadow-md p-1.5 space-y-1"></div>
+
+        <!-- 자주 사용하는 모니터링 학교 최대 3개 -->
+        <div class="pt-1 border-t border-slate-200/80 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-slate-700">모니터링 학교 (최대 3개)</span>
+            <span class="text-sm text-slate-400">자주 사용</span>
+          </div>
+          <div id="frequent-schools-list" class="space-y-1.5"></div>
+        </div>
       </div>
 
       <!-- ③ Vertical Navigation Menu (4 Items) -->
@@ -829,61 +858,6 @@
     </main>
   </div>
 
-  <!-- Add School Modal (Schoolinfo.go.kr Dedicated Search) -->
-  <div id="add-school-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-xl border border-slate-200/80 space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <h3 class="text-xl font-bold text-slate-900">전국 학교 검색 및 추가</h3>
-          <p class="text-sm text-slate-500 mt-0.5">학교알리미(schoolinfo.go.kr) 공식 데이터로 신설학교 포함 전국 학교를 조회합니다.</p>
-        </div>
-        <button id="btn-close-add-school" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-      <form id="add-school-form" class="space-y-3.5">
-        <input id="new-school-lat" type="hidden" />
-        <input id="new-school-lng" type="hidden" />
-        <input id="new-school-sgg" type="hidden" />
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label for="schoolinfo-sido-select" class="block text-sm font-semibold text-slate-700 mb-1">시·도 선택</label>
-            <select id="schoolinfo-sido-select" class="w-full text-sm font-semibold bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
-          </div>
-          <div>
-            <label for="schoolinfo-sgg-select" class="block text-sm font-semibold text-slate-700 mb-1">시·군·구 선택 (필수)</label>
-            <select id="schoolinfo-sgg-select" class="w-full text-sm font-semibold bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
-          </div>
-        </div>
-        <div>
-          <label for="new-school-name" class="block text-sm font-semibold text-slate-700 mb-1">학교명 검색 (학교알리미 전용) <span class="text-rose-500">*</span></label>
-          <div class="flex gap-2">
-            <input id="new-school-name" type="text" required placeholder="예: 청계초, 보광초, 신설학교명" class="flex-1 text-base border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            <button id="btn-schoolinfo-search" type="button" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-[#0F2544] text-white hover:bg-slate-800 shrink-0 transition">
-              학교알리미 검색
-            </button>
-          </div>
-        </div>
-        <div id="schoolinfo-results" class="hidden max-h-48 overflow-y-auto space-y-1.5 rounded-2xl border border-blue-200 bg-blue-50/40 p-2.5"></div>
-        <div class="rounded-2xl bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-sm text-blue-900">
-          <span class="font-semibold">선택된 학교 위치:</span>
-          <span id="new-school-coords-label" class="font-mono tabular-nums">학교알리미에서 학교를 검색해 선택하거나 지도에서 클릭하세요</span>
-        </div>
-        <div>
-          <label for="new-school-address" class="block text-sm font-semibold text-slate-700 mb-1">학교 주소 (학교알리미 선택 시 자동 입력)</label>
-          <input id="new-school-address" type="text" placeholder="학교알리미 검색 결과 선택 시 자동 입력됩니다" class="w-full text-base border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-        </div>
-        <p class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5">
-          ※ 실시간 조회 전용입니다. (매일 자동 감시 등록은 <code>schools_config.json</code>을 사용하세요.)
-        </p>
-        <div class="flex justify-end gap-2 pt-1">
-          <button id="btn-cancel-add-school" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200">취소</button>
-          <button type="submit" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-[#2563EB] hover:bg-blue-700">실시간 조회 시작</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- Cadastral Info & Admin Key Modal -->
   <div id="cadastral-info-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-200/80 space-y-4">
@@ -1327,17 +1301,25 @@
     ];
 
     function initSchoolInfoRegionSelectors() {
-      const sidoSel = document.getElementById("schoolinfo-sido-select");
-      const sggSel = document.getElementById("schoolinfo-sgg-select");
+      const sidoSel = document.getElementById("sidebar-sido-select");
+      const sggSel = document.getElementById("sidebar-sgg-select");
       if (!sidoSel || !sggSel || sidoSel.options.length > 0) return;
 
-      sidoSel.innerHTML = KR_SIDO_SGG.map(s => `<option value="${s.sido}">${s.sidoNm}</option>`).join("");
+      sidoSel.innerHTML = `<option value="">전국 (자동)</option>` +
+        KR_SIDO_SGG.map(s => `<option value="${s.sido}">${s.sidoNm}</option>`).join("");
+
       const fillSgg = (sidoCode) => {
-        const entry = KR_SIDO_SGG.find(s => s.sido === sidoCode) || KR_SIDO_SGG[0];
-        sggSel.innerHTML = entry.sggs.map(([code, nm]) => `<option value="${code}">${nm}</option>`).join("");
+        if (!sidoCode) {
+          sggSel.innerHTML = `<option value="">전체 시·군·구</option>`;
+          return;
+        }
+        const entry = KR_SIDO_SGG.find(s => s.sido === sidoCode);
+        sggSel.innerHTML = `<option value="">전체 시·군·구</option>` +
+          (entry ? entry.sggs.map(([code, nm]) => `<option value="${code}">${nm}</option>`).join("") : "");
       };
-      sidoSel.value = "41"; // 기본값: 경기도 화성시
-      fillSgg("41");
+
+      sidoSel.value = "";
+      fillSgg("");
       sidoSel.addEventListener("change", () => fillSgg(sidoSel.value));
     }
 
@@ -1364,37 +1346,79 @@
       }
     }
 
-    function openAddSchoolModalAt(lat, lng) {
-      const rLat = Number(lat.toFixed(6));
-      const rLng = Number(lng.toFixed(6));
-      document.getElementById("new-school-lat").value = rLat;
-      document.getElementById("new-school-lng").value = rLng;
-      document.getElementById("new-school-coords-label").textContent = `지도 선택 좌표: 위도 ${rLat}, 경도 ${rLng}`;
-      const nameInput = document.getElementById("new-school-name");
-      const addrInput = document.getElementById("new-school-address");
-      const resultsBox = document.getElementById("schoolinfo-results");
-      nameInput.value = "";
-      addrInput.value = "";
-      if (resultsBox) {
-        resultsBox.innerHTML = "";
-        resultsBox.classList.add("hidden");
-      }
+    // --- 근무학교(영구 저장) 및 자주 사용하는 학교(최대 3개) 관리 ---
+    const HOME_SCHOOL_KEY = "edusafe_home_school_v1";
+    const FREQUENT_SCHOOLS_KEY = "edusafe_frequent_schools_v1";
+    let homeSchoolObj = null;
+    let frequentSchoolIds = [];
 
-      if (tempSchoolMarker && leafletMap) {
-        leafletMap.removeLayer(tempSchoolMarker);
-      }
-      if (leafletMap) {
-        tempSchoolMarker = L.circleMarker([rLat, rLng], {
-          radius: 8,
-          color: "#059669",
-          fillColor: "#10b981",
-          fillOpacity: 0.7,
-          weight: 2.5
-        }).addTo(leafletMap);
-      }
+    function loadHomeSchool() {
+      try {
+        const raw = localStorage.getItem(HOME_SCHOOL_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+    function saveHomeSchool(schoolObj) {
+      homeSchoolObj = schoolObj ? {
+        id: schoolObj.id,
+        name: schoolObj.name,
+        address: schoolObj.address || "",
+        sggCode: schoolObj.sggCode || "",
+        lat: schoolObj.lat,
+        lon: schoolObj.lon ?? schoolObj.lng,
+        lng: schoolObj.lng ?? schoolObj.lon,
+        boundaryLatLng: schoolObj.boundaryLatLng || buildDefaultSchoolBoundary(Number(schoolObj.lat) || 37.2007, Number(schoolObj.lon ?? schoolObj.lng) || 127.0714)
+      } : null;
+      try {
+        if (homeSchoolObj) localStorage.setItem(HOME_SCHOOL_KEY, JSON.stringify(homeSchoolObj));
+        else localStorage.removeItem(HOME_SCHOOL_KEY);
+      } catch (e) {}
+    }
 
-      addSchoolModal.classList.remove("hidden");
-      nameInput.focus();
+    function loadFrequentSchoolIds() {
+      try {
+        const raw = localStorage.getItem(FREQUENT_SCHOOLS_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) { return []; }
+    }
+    function saveFrequentSchoolIds(ids) {
+      frequentSchoolIds = ids.slice(0, 3);
+      try { localStorage.setItem(FREQUENT_SCHOOLS_KEY, JSON.stringify(frequentSchoolIds)); } catch (e) {}
+    }
+    function recordFrequentSchool(schoolId) {
+      if (!schoolId) return;
+      const next = [schoolId, ...frequentSchoolIds.filter(id => id !== schoolId)].slice(0, 3);
+      saveFrequentSchoolIds(next);
+    }
+    function removeFrequentSchool(schoolId) {
+      const next = frequentSchoolIds.filter(id => id !== schoolId);
+      saveFrequentSchoolIds(next);
+      // 즐겨찾기에서도 함께 정리해 3개 슬롯에서 깔끔히 교체 가능하게 함
+      const fIdx = favSchoolIds.indexOf(schoolId);
+      if (fIdx >= 0) {
+        favSchoolIds.splice(fIdx, 1);
+        try { localStorage.setItem("edusafe_fav_schools_v1", JSON.stringify(favSchoolIds)); } catch (e) {}
+      }
+      renderSchoolSelect();
+    }
+
+    function selectSchoolAndSync(school, triggerLive = true) {
+      if (!school) return;
+      if (!appData.schools.some(s => s.id === school.id)) {
+        appData.schools.push(school);
+        saveCustomSchool(school);
+      }
+      currentSchoolId = school.id;
+      recordFrequentSchool(school.id);
+      const filtered = getFilteredSites(school);
+      selectedSiteId = filtered[0]?.id || (school.sites && school.sites[0] ? school.sites[0].id : null);
+      needsMapRecenter = true;
+      closeMobileSidebar();
+      renderAll(true);
+      if (triggerLive) {
+        fetchLiveSitesForSchool(school, true);
+      }
     }
 
     function initLeafletMap() {
@@ -1422,10 +1446,6 @@
       streetLayer.addTo(leafletMap);
       overlayGroup = L.layerGroup().addTo(leafletMap);
       updateCadastralButtonUI();
-
-      leafletMap.on("click", (e) => {
-        openAddSchoolModalAt(e.latlng.lat, e.latlng.lng);
-      });
     }
 
     function setMapBaseLayer(type) {
@@ -1577,24 +1597,98 @@
     }
 
     function renderSchoolSelect() {
-      const select = document.getElementById("school-select");
-      const q = schoolSearchQuery.trim().toLowerCase();
-      const sorted = [...appData.schools].sort((a, b) => {
-        const fa = favSchoolIds.includes(a.id) ? 0 : 1;
-        const fb = favSchoolIds.includes(b.id) ? 0 : 1;
-        return fa - fb;
-      });
-      const filtered = q
-        ? sorted.filter(s => s.name.toLowerCase().includes(q) || (s.address || "").toLowerCase().includes(q) || s.id === currentSchoolId)
-        : sorted;
+      const current = getCurrentSchool();
+      const home = homeSchoolObj
+        ? (appData.schools.find(s => s.id === homeSchoolObj.id || s.name === homeSchoolObj.name) || homeSchoolObj)
+        : null;
+      const isViewingHome = !!(home && current && (home.id === current.id || home.name === current.name));
 
-      select.innerHTML = filtered.map(s => {
-        const star = favSchoolIds.includes(s.id) ? "★ " : "";
-        return `<option value="${s.id}" ${s.id === currentSchoolId ? "selected" : ""}>${star}${s.name}</option>`;
-      }).join("");
+      // 1) 로고 바로 아래 현재 조회 학교 / 내 근무학교 상시 표기 업데이트
+      const displayEl = document.getElementById("active-school-display-name");
+      const roleBadge = document.getElementById("active-school-role-badge");
+      const returnRow = document.getElementById("home-school-return-row");
+      const returnLabel = document.getElementById("home-school-return-label");
+      const setHomeBtn = document.getElementById("btn-set-home-school");
+      const setHomeText = document.getElementById("btn-set-home-school-text");
+
+      if (displayEl && current) displayEl.textContent = current.name;
+      if (roleBadge) {
+        if (isViewingHome) {
+          roleBadge.textContent = "근무학교";
+          roleBadge.className = "px-2 py-0.5 rounded-full text-sm font-bold bg-[#2563EB] text-white shrink-0";
+        } else {
+          roleBadge.textContent = "조회 중";
+          roleBadge.className = "px-2 py-0.5 rounded-full text-sm font-bold bg-slate-200 text-slate-700 shrink-0";
+        }
+      }
+      if (returnRow && returnLabel) {
+        if (home && !isViewingHome) {
+          returnRow.classList.remove("hidden");
+          returnLabel.textContent = `내 근무학교: ${home.name}`;
+        } else {
+          returnRow.classList.add("hidden");
+        }
+      }
+      if (setHomeBtn && setHomeText) {
+        if (isViewingHome) {
+          setHomeText.textContent = "✓ 내 근무학교로 지정됨";
+          setHomeBtn.className = "w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-sm font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 transition";
+        } else {
+          setHomeText.textContent = "내 근무학교로 지정(저장)";
+          setHomeBtn.className = "w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-sm font-semibold bg-white text-[#2563EB] border border-blue-200 hover:bg-blue-100/70 transition";
+        }
+      }
+
+      // 2) 자주 사용하는 모니터링 학교 최대 3개 렌더링 (근무학교 + 즐겨찾기 + 최근 조회순)
+      const listEl = document.getElementById("frequent-schools-list");
+      if (listEl) {
+        const orderedIds = [];
+        const pushUnique = (id) => {
+          if (id && !orderedIds.includes(id) && appData.schools.some(s => s.id === id)) {
+            orderedIds.push(id);
+          }
+        };
+        if (home) pushUnique(home.id);
+        frequentSchoolIds.forEach(pushUnique);
+        favSchoolIds.forEach(pushUnique);
+        appData.schools.forEach(s => pushUnique(s.id));
+
+        const top3 = orderedIds.slice(0, 3).map(id => appData.schools.find(s => s.id === id)).filter(Boolean);
+        listEl.innerHTML = top3.map(s => {
+          const isActive = s.id === currentSchoolId;
+          const isHomeItem = !!(home && (home.id === s.id || home.name === s.name));
+          const isFavItem = favSchoolIds.includes(s.id);
+          const cls = isActive
+            ? "border-[#2563EB] bg-blue-50/90 text-[#0F2544] ring-1 ring-[#2563EB]/40"
+            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50";
+          const prefix = isHomeItem ? "🏠 " : (isFavItem ? "★ " : "");
+          return `
+            <div class="flex items-center gap-1 rounded-xl border ${cls} px-2.5 py-2 transition">
+              <button type="button" data-pick-school-id="${s.id}" class="btn-pick-frequent flex-1 text-left text-sm font-bold truncate">
+                ${prefix}${s.name}
+              </button>
+              ${!isHomeItem ? `<button type="button" data-remove-school-id="${s.id}" class="btn-remove-frequent p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="자주 사용하는 목록에서 제거">×</button>` : ""}
+            </div>
+          `;
+        }).join("");
+
+        listEl.querySelectorAll(".btn-pick-frequent").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const target = appData.schools.find(s => s.id === btn.dataset.pickSchoolId);
+            if (target) selectSchoolAndSync(target, true);
+          });
+        });
+        listEl.querySelectorAll(".btn-remove-frequent").forEach(btn => {
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            removeFrequentSchool(btn.dataset.removeSchoolId);
+          });
+        });
+      }
 
       const isFav = favSchoolIds.includes(currentSchoolId);
-      document.getElementById("fav-star-icon").textContent = isFav ? "★" : "☆";
+      const starEl = document.getElementById("fav-star-icon");
+      if (starEl) starEl.textContent = isFav ? "★" : "☆";
     }
 
     function renderKPIs() {
@@ -2934,9 +3028,142 @@
       }
     });
 
-    document.getElementById("school-search-input").addEventListener("input", (e) => {
-      schoolSearchQuery = e.target.value;
+    // --- 통합 전국 학교 검색 (학교알리미 실시간 자동완성 드롭다운) ---
+    let schoolSearchDebounce = null;
+    async function runUnifiedSchoolSearch(immediate = false) {
+      const inputEl = document.getElementById("school-search-input");
+      const dropdown = document.getElementById("school-search-dropdown");
+      if (!inputEl || !dropdown) return;
+      const q = inputEl.value.trim();
+      if (!q) {
+        dropdown.classList.add("hidden");
+        dropdown.innerHTML = "";
+        return;
+      }
+
+      const qNorm = q.replace(/\s+/g, "").toLowerCase();
+      const localMatches = appData.schools.filter(s =>
+        s.name.replace(/\s+/g, "").toLowerCase().includes(qNorm) ||
+        (s.address || "").replace(/\s+/g, "").toLowerCase().includes(qNorm)
+      );
+
+      const renderDropdownItems = (remoteSchools = [], statusMsg = "") => {
+        const combined = [];
+        const seenNames = new Set();
+        localMatches.forEach(s => {
+          seenNames.add(s.name);
+          combined.push({ ...s, _isLocal: true });
+        });
+        remoteSchools.forEach(s => {
+          if (!seenNames.has(s.name)) {
+            seenNames.add(s.name);
+            combined.push({ ...s, _isLocal: false });
+          }
+        });
+
+        let html = "";
+        if (statusMsg) {
+          html += `<div class="px-2.5 py-1.5 text-sm text-slate-500">${statusMsg}</div>`;
+        }
+        if (combined.length > 0) {
+          html += combined.slice(0, 15).map((s, idx) => `
+            <button type="button" data-ac-idx="${idx}" class="btn-ac-school w-full text-left px-2.5 py-2 rounded-lg hover:bg-blue-50 transition">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-sm font-bold text-slate-900 truncate">${s.name}</span>
+                <span class="text-sm font-semibold ${s._isLocal ? "text-emerald-700" : "text-[#2563EB]"} shrink-0">${s._isLocal ? "등록" : "학교알리미"}</span>
+              </div>
+              <div class="text-sm text-slate-500 truncate">${s.address || "주소 확인 중"}</div>
+            </button>
+          `).join("");
+        } else if (!statusMsg) {
+          html += `<div class="px-2.5 py-2 text-sm text-slate-500">일치하는 학교가 없습니다. 위 시·도/시·군·구를 선택하거나 학교명(예: 서울반포초)을 입력해 보세요.</div>`;
+        }
+
+        dropdown.innerHTML = html;
+        dropdown.classList.remove("hidden");
+
+        dropdown.querySelectorAll(".btn-ac-school").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const picked = combined[Number(btn.dataset.acIdx)];
+            if (!picked) return;
+            dropdown.classList.add("hidden");
+            inputEl.value = "";
+
+            const existing = appData.schools.find(s => s.id === picked.id || s.name === picked.name);
+            if (existing) {
+              if (picked.sggCode && !existing.sggCode) existing.sggCode = picked.sggCode;
+              selectSchoolAndSync(existing, true);
+              return;
+            }
+            const lat = Number(picked.lat) || 37.5665;
+            const lon = Number(picked.lon ?? picked.lng) || 126.9780;
+            const newSchool = {
+              id: `schoolinfo-${picked.schoolCode || Date.now()}`,
+              name: picked.name,
+              address: picked.address || "",
+              sggCode: picked.sggCode || document.getElementById("sidebar-sgg-select")?.value || "",
+              lat,
+              lon,
+              lng: lon,
+              boundaryLatLng: buildDefaultSchoolBoundary(lat, lon),
+              sites: []
+            };
+            selectSchoolAndSync(newSchool, true);
+            showToast(`'${newSchool.name}'으로 이동하여 100m 주변 공사를 실시간 조회합니다.`, "success");
+          });
+        });
+      };
+
+      // 1) 로컬 매칭 즉시 표시 + 학교알리미 전국 실시간 조회
+      renderDropdownItems([], "학교알리미(schoolinfo.go.kr) 전국 검색 중...");
+      if (!immediate && q.length < 2) return;
+
+      const sidoCode = document.getElementById("sidebar-sido-select")?.value || "";
+      const sggCode = document.getElementById("sidebar-sgg-select")?.value || "";
+      const res = await searchSchoolsFromSchoolInfo(q, sidoCode, sggCode);
+      if (inputEl.value.trim() !== q) return; // stale response guard
+      if (res.ok) {
+        renderDropdownItems(res.schools, res.schools.length === 0 && localMatches.length === 0 ? "검색 결과가 없습니다. 시·도/시·군·구를 선택해 다시 검색해 보세요." : "");
+      } else {
+        renderDropdownItems([], localMatches.length > 0 ? "" : res.error);
+      }
+    }
+
+    document.getElementById("school-search-input").addEventListener("input", () => {
+      clearTimeout(schoolSearchDebounce);
+      const val = document.getElementById("school-search-input").value.trim();
+      if (!val) {
+        const dd = document.getElementById("school-search-dropdown");
+        if (dd) dd.classList.add("hidden");
+        return;
+      }
+      schoolSearchDebounce = setTimeout(() => runUnifiedSchoolSearch(false), 380);
+    });
+    document.getElementById("school-search-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        clearTimeout(schoolSearchDebounce);
+        runUnifiedSchoolSearch(true);
+      }
+    });
+    document.getElementById("btn-unified-school-search").addEventListener("click", () => {
+      clearTimeout(schoolSearchDebounce);
+      runUnifiedSchoolSearch(true);
+    });
+
+    // 근무학교 지정(저장) 및 근무학교로 돌아가기 버튼
+    document.getElementById("btn-set-home-school").addEventListener("click", () => {
+      const current = getCurrentSchool();
+      if (!current) return;
+      saveHomeSchool(current);
+      recordFrequentSchool(current.id);
       renderSchoolSelect();
+      showToast(`'${current.name}'을(를) 내 근무학교로 지정·저장했습니다.`, "success");
+    });
+    document.getElementById("btn-return-home-school").addEventListener("click", () => {
+      if (!homeSchoolObj) return;
+      const target = appData.schools.find(s => s.id === homeSchoolObj.id || s.name === homeSchoolObj.name) || { ...homeSchoolObj, sites: [] };
+      selectSchoolAndSync(target, true);
     });
 
     document.getElementById("btn-toggle-fav-school").addEventListener("click", () => {
@@ -2946,6 +3173,7 @@
         showToast("즐겨찾기에서 해제했습니다.");
       } else {
         favSchoolIds.push(currentSchoolId);
+        recordFrequentSchool(currentSchoolId);
         showToast("현재 학교를 즐겨찾기에 추가했습니다.", "success");
       }
       try { localStorage.setItem("edusafe_fav_schools_v1", JSON.stringify(favSchoolIds)); } catch (e) {}
@@ -2966,17 +3194,6 @@
       closeCadastralModal();
       cadastralActive = false;
       toggleCadastralLayer();
-    });
-
-    document.getElementById("school-select").addEventListener("change", (e) => {
-      currentSchoolId = e.target.value;
-      const school = getCurrentSchool();
-      const filtered = getFilteredSites(school);
-      selectedSiteId = filtered[0]?.id || (school.sites && school.sites[0] ? school.sites[0].id : null);
-      needsMapRecenter = true;
-      renderAll(true);
-      // 선택한 학교에 대해 Cloudflare 중계 서버 실시간 조회 시도 (실패 시 기존 data.json 유지)
-      fetchLiveSitesForSchool(school, false);
     });
 
     document.querySelectorAll(".site-filter-btn").forEach(btn => {
@@ -3408,152 +3625,12 @@
       });
     }
 
-    const addSchoolModal = document.getElementById("add-school-modal");
-    const closeAddSchoolModal = () => {
-      addSchoolModal.classList.add("hidden");
-      if (tempSchoolMarker && leafletMap) {
-        leafletMap.removeLayer(tempSchoolMarker);
-        tempSchoolMarker = null;
-      }
-    };
-    document.getElementById("btn-open-add-school").addEventListener("click", () => {
-      closeMobileSidebar();
-      initSchoolInfoRegionSelectors();
-      document.getElementById("new-school-lat").value = "";
-      document.getElementById("new-school-lng").value = "";
-      document.getElementById("new-school-sgg").value = "";
-      document.getElementById("new-school-coords-label").textContent = "시·도 및 시·군·구를 선택한 뒤 학교알리미 검색을 눌러 주세요";
-      document.getElementById("new-school-name").value = "";
-      document.getElementById("new-school-address").value = "";
-      const resBox = document.getElementById("schoolinfo-results");
-      if (resBox) {
-        resBox.innerHTML = "";
-        resBox.classList.add("hidden");
-      }
-      addSchoolModal.classList.remove("hidden");
-      document.getElementById("new-school-name").focus();
-    });
-    document.getElementById("btn-close-add-school").addEventListener("click", closeAddSchoolModal);
-    document.getElementById("btn-cancel-add-school").addEventListener("click", closeAddSchoolModal);
-
-    async function runSchoolInfoSearchUI() {
-      initSchoolInfoRegionSelectors();
-      const q = document.getElementById("new-school-name").value.trim();
-      const sidoCode = document.getElementById("schoolinfo-sido-select")?.value || "";
-      const sggCode = document.getElementById("schoolinfo-sgg-select")?.value || "";
-      const resBox = document.getElementById("schoolinfo-results");
-      const coordsLabel = document.getElementById("new-school-coords-label");
-      if (!q) {
-        showToast("검색할 학교명을 입력해 주세요.", "warning");
-        return;
-      }
-      resBox.classList.remove("hidden");
-      resBox.innerHTML = `<div class="text-sm text-slate-600 px-2 py-2">학교알리미(schoolinfo.go.kr)에서 '${q}' 검색 중...</div>`;
-
-      const result = await searchSchoolsFromSchoolInfo(q, sidoCode, sggCode);
-      if (!result.ok) {
-        resBox.innerHTML = `<div class="text-sm text-rose-700 px-2 py-2">${result.error}</div>`;
-        return;
-      }
-      if (result.schools.length === 0) {
-        resBox.innerHTML = `<div class="text-sm text-slate-600 px-2 py-2">선택한 시·군·구에서 일치하는 학교를 찾지 못했습니다. 시·군·구를 확인하거나 학교명 일부로 다시 검색해 주세요.</div>`;
-        return;
-      }
-
-      resBox.innerHTML = result.schools.map((s, idx) => `
-        <button type="button" data-si-idx="${idx}" class="btn-pick-schoolinfo w-full text-left px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#2563EB] hover:bg-blue-50/70 transition">
-          <div class="text-sm font-bold text-slate-900">${s.name}</div>
-          <div class="text-sm text-slate-500 truncate">${s.address || "주소 정보 없음"}</div>
-        </button>
-      `).join("");
-
-      resBox.querySelectorAll(".btn-pick-schoolinfo").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const picked = result.schools[Number(btn.dataset.siIdx)];
-          if (!picked) return;
-          document.getElementById("new-school-name").value = picked.name;
-          document.getElementById("new-school-address").value = picked.address || "";
-          document.getElementById("new-school-sgg").value = picked.sggCode || sggCode || "";
-          if (picked.lat && picked.lon) {
-            document.getElementById("new-school-lat").value = picked.lat;
-            document.getElementById("new-school-lng").value = picked.lon;
-            coordsLabel.textContent = `학교알리미 좌표 확인: 위도 ${picked.lat}, 경도 ${picked.lon}`;
-          } else {
-            coordsLabel.textContent = "학교알리미 좌표 미등록 — 지도에서 학교 위치를 클릭해 주세요";
-          }
-          resBox.classList.add("hidden");
-          showToast(`'${picked.name}'이(가) 선택되었습니다. [실시간 조회 시작]을 눌러 주세요.`, "success");
-        });
-      });
-    }
-
-    document.getElementById("btn-schoolinfo-search").addEventListener("click", runSchoolInfoSearchUI);
-
-    document.getElementById("add-school-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      initSchoolInfoRegionSelectors();
-      const name = document.getElementById("new-school-name").value.trim();
-      let address = document.getElementById("new-school-address").value.trim();
-      const sidoCode = document.getElementById("schoolinfo-sido-select")?.value || "";
-      let sggCode = document.getElementById("new-school-sgg").value || document.getElementById("schoolinfo-sgg-select")?.value || "";
-      if (!name) return;
-
-      const existing = appData.schools.find(s => s.name === name);
-      if (existing) {
-        if (sggCode && !existing.sggCode) existing.sggCode = sggCode;
-        currentSchoolId = existing.id;
-        selectedSiteId = existing.sites[0]?.id || null;
-        needsMapRecenter = true;
-        closeAddSchoolModal();
-        renderAll(true);
-        fetchLiveSitesForSchool(existing, true);
-        return;
-      }
-
-      let lat = parseFloat(document.getElementById("new-school-lat").value);
-      let lng = parseFloat(document.getElementById("new-school-lng").value);
-      if (Number.isNaN(lat) || Number.isNaN(lng)) {
-        const result = await searchSchoolsFromSchoolInfo(name, sidoCode, sggCode);
-        const firstWithCoord = result.ok ? result.schools.find(s => s.lat && s.lon) : null;
-        if (firstWithCoord) {
-          lat = firstWithCoord.lat;
-          lng = firstWithCoord.lon;
-          if (!address && firstWithCoord.address) address = firstWithCoord.address;
-          if (firstWithCoord.sggCode) sggCode = firstWithCoord.sggCode;
-        } else {
-          const errMsg = "학교알리미에서 좌표를 찾지 못했습니다. 시·군·구를 선택해 [학교알리미 검색]을 누르거나 지도에서 직접 클릭해 주세요.";
-          document.getElementById("new-school-coords-label").textContent = errMsg;
-          showToast(errMsg, "warning");
-          return;
-        }
-      }
-      if (!address) address = `위도 ${lat}, 경도 ${lng}`;
-
-      const newSchool = {
-        id: `custom-school-${Date.now()}`,
-        name,
-        address,
-        sggCode,
-        lat,
-        lon: lng,
-        lng,
-        boundaryLatLng: buildDefaultSchoolBoundary(lat, lng),
-        sites: []
-      };
-      appData.schools.push(newSchool);
-      saveCustomSchool(newSchool);
-      currentSchoolId = newSchool.id;
-      selectedSiteId = null;
-      needsMapRecenter = true;
-      e.target.reset();
-      closeAddSchoolModal();
-      renderAll(true);
-      showToast(`'${name}' 학교가 추가되어 주변 공사를 실시간 조회합니다.`, "success");
-      fetchLiveSitesForSchool(newSchool, true);
-    });
-
     // --- Init ---
     window.addEventListener("DOMContentLoaded", async () => {
+      initSchoolInfoRegionSelectors();
+      homeSchoolObj = loadHomeSchool();
+      frequentSchoolIds = loadFrequentSchoolIds();
+
       const todayIso = new Date().toISOString().slice(0, 10);
       document.getElementById("dday-receipt-date").value = todayIso;
       updateDDayCalculator();
@@ -3576,6 +3653,17 @@
       } catch (e) {}
 
       mergeCustomSchools();
+      // 저장된 내 근무학교가 있으면 기본 시작 학교로 자동 설정
+      if (homeSchoolObj) {
+        let homeMatch = appData.schools.find(s => s.id === homeSchoolObj.id || s.name === homeSchoolObj.name);
+        if (!homeMatch) {
+          homeMatch = { ...homeSchoolObj, sites: [] };
+          appData.schools.unshift(homeMatch);
+        }
+        currentSchoolId = homeMatch.id;
+        selectedSiteId = homeMatch.sites[0]?.id || null;
+      }
+
       renderManualResult();
       renderAll(true);
     });
