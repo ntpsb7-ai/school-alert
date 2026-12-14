@@ -844,6 +844,17 @@
       <form id="add-school-form" class="space-y-3.5">
         <input id="new-school-lat" type="hidden" />
         <input id="new-school-lng" type="hidden" />
+        <input id="new-school-sgg" type="hidden" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="schoolinfo-sido-select" class="block text-sm font-semibold text-slate-700 mb-1">시·도 선택</label>
+            <select id="schoolinfo-sido-select" class="w-full text-sm font-semibold bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+          <div>
+            <label for="schoolinfo-sgg-select" class="block text-sm font-semibold text-slate-700 mb-1">시·군·구 선택 (필수)</label>
+            <select id="schoolinfo-sgg-select" class="w-full text-sm font-semibold bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+        </div>
         <div>
           <label for="new-school-name" class="block text-sm font-semibold text-slate-700 mb-1">학교명 검색 (학교알리미 전용) <span class="text-rose-500">*</span></label>
           <div class="flex gap-2">
@@ -1244,7 +1255,8 @@
     async function fetchLiveSitesForSchool(school, showFeedback = false) {
       if (!school) return false;
       const [lat, lon] = getSchoolLatLng(school);
-      const url = `${LIVE_PROXY_URL}/?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&schoolName=${encodeURIComponent(school.name)}&address=${encodeURIComponent(school.address || "")}&radiusM=100`;
+      const sggParam = school.sggCode ? `&sggCode=${encodeURIComponent(school.sggCode)}` : "";
+      const url = `${LIVE_PROXY_URL}/?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&schoolName=${encodeURIComponent(school.name)}&address=${encodeURIComponent(school.address || "")}${sggParam}&radiusM=100`;
       const btn = document.getElementById("btn-live-proxy-fetch");
       if (btn) {
         btn.disabled = true;
@@ -1293,14 +1305,52 @@
       ];
     }
 
+    // --- 전국 17개 시·도 및 시·군·구 5자리 코드 (학교알리미 sggCode 필수 파라미터용) ---
+    const KR_SIDO_SGG = [
+      { sido: "11", sidoNm: "서울특별시", sggs: [["11110","종로구"],["11140","중구"],["11170","용산구"],["11200","성동구"],["11215","광진구"],["11230","동대문구"],["11260","중랑구"],["11290","성북구"],["11305","강북구"],["11320","도봉구"],["11350","노원구"],["11380","은평구"],["11410","서대문구"],["11440","마포구"],["11470","양천구"],["11500","강서구"],["11530","구로구"],["11545","금천구"],["11560","영등포구"],["11590","동작구"],["11620","관악구"],["11650","서초구"],["11680","강남구"],["11710","송파구"],["11740","강동구"]] },
+      { sido: "41", sidoNm: "경기도", sggs: [["41590","화성시"],["41111","수원시 장안구"],["41113","수원시 권선구"],["41115","수원시 팔달구"],["41117","수원시 영통구"],["41131","성남시 수정구"],["41133","성남시 중원구"],["41135","성남시 분당구"],["41150","의정부시"],["41171","안양시 만안구"],["41173","안양시 동안구"],["41190","부천시"],["41210","광명시"],["41220","평택시"],["41250","동두천시"],["41271","안산시 상록구"],["41273","안산시 단원구"],["41281","고양시 덕양구"],["41285","고양시 일산동구"],["41287","고양시 일산서구"],["41290","과천시"],["41310","구리시"],["41360","남양주시"],["41370","오산시"],["41390","시흥시"],["41410","군포시"],["41430","의왕시"],["41450","하남시"],["41461","용인시 처인구"],["41463","용인시 기흥구"],["41465","용인시 수지구"],["41480","파주시"],["41500","이천시"],["41550","안성시"],["41570","김포시"],["41610","광주시"],["41630","양주시"],["41650","포천시"],["41670","여주시"],["41800","연천군"],["41820","가평군"],["41830","양평군"]] },
+      { sido: "28", sidoNm: "인천광역시", sggs: [["28110","중구"],["28140","동구"],["28177","미추홀구"],["28185","연수구"],["28200","남동구"],["28237","부평구"],["28245","계양구"],["28260","서구"],["28710","강화군"],["28720","옹진군"]] },
+      { sido: "26", sidoNm: "부산광역시", sggs: [["26110","중구"],["26140","서구"],["26170","동구"],["26200","영도구"],["26230","부산진구"],["26260","동래구"],["26290","남구"],["26320","북구"],["26350","해운대구"],["26380","사하구"],["26410","금정구"],["26440","강서구"],["26470","연제구"],["26500","수영구"],["26530","사상구"],["26710","기장군"]] },
+      { sido: "27", sidoNm: "대구광역시", sggs: [["27110","중구"],["27140","동구"],["27170","서구"],["27200","남구"],["27230","북구"],["27260","수성구"],["27290","달서구"],["27710","달성군"],["27720","군위군"]] },
+      { sido: "29", sidoNm: "광주광역시", sggs: [["29110","동구"],["29140","서구"],["29155","남구"],["29170","북구"],["29200","광산구"]] },
+      { sido: "30", sidoNm: "대전광역시", sggs: [["30110","동구"],["30140","중구"],["30170","서구"],["30200","유성구"],["30230","대덕구"]] },
+      { sido: "31", sidoNm: "울산광역시", sggs: [["31110","중구"],["31140","남구"],["31170","동구"],["31200","북구"],["31710","울주군"]] },
+      { sido: "36", sidoNm: "세종특별자치시", sggs: [["36110","세종특별자치시"]] },
+      { sido: "51", sidoNm: "강원특별자치도", sggs: [["51110","춘천시"],["51130","원주시"],["51150","강릉시"],["51170","동해시"],["51190","태백시"],["51210","속초시"],["51230","삼척시"],["51720","홍천군"],["51730","횡성군"],["51750","영월군"],["51760","평창군"],["51770","정선군"],["51780","철원군"],["51790","화천군"],["51800","양구군"],["51810","인제군"],["51820","고성군"],["51830","양양군"]] },
+      { sido: "43", sidoNm: "충청북도", sggs: [["43111","청주시 상당구"],["43112","청주시 서원구"],["43113","청주시 흥덕구"],["43114","청주시 청원구"],["43130","충주시"],["43150","제천시"],["43720","보은군"],["43730","옥천군"],["43740","영동군"],["43745","증평군"],["43750","진천군"],["43760","괴산군"],["43770","음성군"],["43800","단양군"]] },
+      { sido: "44", sidoNm: "충청남도", sggs: [["44131","천안시 동남구"],["44133","천안시 서북구"],["44150","공주시"],["44180","보령시"],["44200","아산시"],["44210","서산시"],["44230","논산시"],["44250","계룡시"],["44270","당진시"],["44710","금산군"],["44760","부여군"],["44770","서천군"],["44790","청양군"],["44800","홍성군"],["44810","예산군"],["44825","태안군"]] },
+      { sido: "52", sidoNm: "전북특별자치도", sggs: [["52111","전주시 완산구"],["52113","전주시 덕진구"],["52130","군산시"],["52140","익산시"],["52180","정읍시"],["52190","남원시"],["52210","김제시"],["52710","완주군"],["52720","진안군"],["52730","무주군"],["52740","장수군"],["52750","임실군"],["52770","순창군"],["52790","고창군"],["52800","부안군"]] },
+      { sido: "46", sidoNm: "전라남도", sggs: [["46110","목포시"],["46130","여수시"],["46150","순천시"],["46170","나주시"],["46230","광양시"],["46710","담양군"],["46720","곡성군"],["46730","구례군"],["46770","고흥군"],["46780","보성군"],["46790","화순군"],["46800","장흥군"],["46810","강진군"],["46820","해남군"],["46830","영암군"],["46840","무안군"],["46860","함평군"],["46870","영광군"],["46880","장성군"],["46890","완도군"],["46900","진도군"],["46910","신안군"]] },
+      { sido: "47", sidoNm: "경상북도", sggs: [["47111","포항시 남구"],["47113","포항시 북구"],["47130","경주시"],["47150","김천시"],["47170","안동시"],["47190","구미시"],["47210","영주시"],["47230","영천시"],["47250","상주시"],["47280","문경시"],["47290","경산시"],["47730","의성군"],["47750","청송군"],["47760","영양군"],["47770","영덕군"],["47820","청도군"],["47830","고령군"],["47840","성주군"],["47850","칠곡군"],["47900","예천군"],["47920","봉화군"],["47930","울진군"],["47940","울릉군"]] },
+      { sido: "48", sidoNm: "경상남도", sggs: [["48121","창원시 의창구"],["48123","창원시 성산구"],["48125","창원시 마산합포구"],["48127","창원시 마산회원구"],["48129","창원시 진해구"],["48170","진주시"],["48220","통영시"],["48240","사천시"],["48250","김해시"],["48270","밀양시"],["48310","거제시"],["48330","양산시"],["48720","의령군"],["48730","함안군"],["48740","창녕군"],["48820","고성군"],["48840","남해군"],["48850","하동군"],["48860","산청군"],["48870","함양군"],["48880","거창군"],["48890","합천군"]] },
+      { sido: "50", sidoNm: "제주특별자치도", sggs: [["50110","제주시"],["50130","서귀포시"]] }
+    ];
+
+    function initSchoolInfoRegionSelectors() {
+      const sidoSel = document.getElementById("schoolinfo-sido-select");
+      const sggSel = document.getElementById("schoolinfo-sgg-select");
+      if (!sidoSel || !sggSel || sidoSel.options.length > 0) return;
+
+      sidoSel.innerHTML = KR_SIDO_SGG.map(s => `<option value="${s.sido}">${s.sidoNm}</option>`).join("");
+      const fillSgg = (sidoCode) => {
+        const entry = KR_SIDO_SGG.find(s => s.sido === sidoCode) || KR_SIDO_SGG[0];
+        sggSel.innerHTML = entry.sggs.map(([code, nm]) => `<option value="${code}">${nm}</option>`).join("");
+      };
+      sidoSel.value = "41"; // 기본값: 경기도 화성시
+      fillSgg("41");
+      sidoSel.addEventListener("change", () => fillSgg(sidoSel.value));
+    }
+
     // --- 학교알리미(schoolinfo.go.kr) 전용 전국 학교 검색 (Cloudflare 중계 서버 경유) ---
-    async function searchSchoolsFromSchoolInfo(query) {
+    async function searchSchoolsFromSchoolInfo(query, sidoCode = "", sggCode = "") {
       const q = (query || "").trim();
       if (!q) return { ok: false, schools: [], error: "학교명을 입력해 주세요." };
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 12000);
       try {
-        const url = `${LIVE_PROXY_URL}/?action=searchSchools&q=${encodeURIComponent(q)}`;
+        let url = `${LIVE_PROXY_URL}/?action=searchSchools&q=${encodeURIComponent(q)}`;
+        if (sidoCode) url += `&sidoCode=${encodeURIComponent(sidoCode)}`;
+        if (sggCode) url += `&sggCode=${encodeURIComponent(sggCode)}`;
         const resp = await fetch(url, { signal: controller.signal });
         const data = await resp.json();
         if (resp.ok && data && data.ok && Array.isArray(data.schools)) {
@@ -3368,9 +3418,11 @@
     };
     document.getElementById("btn-open-add-school").addEventListener("click", () => {
       closeMobileSidebar();
+      initSchoolInfoRegionSelectors();
       document.getElementById("new-school-lat").value = "";
       document.getElementById("new-school-lng").value = "";
-      document.getElementById("new-school-coords-label").textContent = "학교알리미에서 학교를 검색해 선택하거나 지도에서 클릭하세요";
+      document.getElementById("new-school-sgg").value = "";
+      document.getElementById("new-school-coords-label").textContent = "시·도 및 시·군·구를 선택한 뒤 학교알리미 검색을 눌러 주세요";
       document.getElementById("new-school-name").value = "";
       document.getElementById("new-school-address").value = "";
       const resBox = document.getElementById("schoolinfo-results");
@@ -3385,7 +3437,10 @@
     document.getElementById("btn-cancel-add-school").addEventListener("click", closeAddSchoolModal);
 
     async function runSchoolInfoSearchUI() {
+      initSchoolInfoRegionSelectors();
       const q = document.getElementById("new-school-name").value.trim();
+      const sidoCode = document.getElementById("schoolinfo-sido-select")?.value || "";
+      const sggCode = document.getElementById("schoolinfo-sgg-select")?.value || "";
       const resBox = document.getElementById("schoolinfo-results");
       const coordsLabel = document.getElementById("new-school-coords-label");
       if (!q) {
@@ -3395,13 +3450,13 @@
       resBox.classList.remove("hidden");
       resBox.innerHTML = `<div class="text-sm text-slate-600 px-2 py-2">학교알리미(schoolinfo.go.kr)에서 '${q}' 검색 중...</div>`;
 
-      const result = await searchSchoolsFromSchoolInfo(q);
+      const result = await searchSchoolsFromSchoolInfo(q, sidoCode, sggCode);
       if (!result.ok) {
         resBox.innerHTML = `<div class="text-sm text-rose-700 px-2 py-2">${result.error}</div>`;
         return;
       }
       if (result.schools.length === 0) {
-        resBox.innerHTML = `<div class="text-sm text-slate-600 px-2 py-2">학교알리미에서 일치하는 학교를 찾지 못했습니다. 학교명 일부(예: '청계초')로 다시 검색하거나 지도에서 직접 클릭해 주세요.</div>`;
+        resBox.innerHTML = `<div class="text-sm text-slate-600 px-2 py-2">선택한 시·군·구에서 일치하는 학교를 찾지 못했습니다. 시·군·구를 확인하거나 학교명 일부로 다시 검색해 주세요.</div>`;
         return;
       }
 
@@ -3418,6 +3473,7 @@
           if (!picked) return;
           document.getElementById("new-school-name").value = picked.name;
           document.getElementById("new-school-address").value = picked.address || "";
+          document.getElementById("new-school-sgg").value = picked.sggCode || sggCode || "";
           if (picked.lat && picked.lon) {
             document.getElementById("new-school-lat").value = picked.lat;
             document.getElementById("new-school-lng").value = picked.lon;
@@ -3435,12 +3491,16 @@
 
     document.getElementById("add-school-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      initSchoolInfoRegionSelectors();
       const name = document.getElementById("new-school-name").value.trim();
       let address = document.getElementById("new-school-address").value.trim();
+      const sidoCode = document.getElementById("schoolinfo-sido-select")?.value || "";
+      let sggCode = document.getElementById("new-school-sgg").value || document.getElementById("schoolinfo-sgg-select")?.value || "";
       if (!name) return;
 
       const existing = appData.schools.find(s => s.name === name);
       if (existing) {
+        if (sggCode && !existing.sggCode) existing.sggCode = sggCode;
         currentSchoolId = existing.id;
         selectedSiteId = existing.sites[0]?.id || null;
         needsMapRecenter = true;
@@ -3453,14 +3513,15 @@
       let lat = parseFloat(document.getElementById("new-school-lat").value);
       let lng = parseFloat(document.getElementById("new-school-lng").value);
       if (Number.isNaN(lat) || Number.isNaN(lng)) {
-        const result = await searchSchoolsFromSchoolInfo(name);
+        const result = await searchSchoolsFromSchoolInfo(name, sidoCode, sggCode);
         const firstWithCoord = result.ok ? result.schools.find(s => s.lat && s.lon) : null;
         if (firstWithCoord) {
           lat = firstWithCoord.lat;
           lng = firstWithCoord.lon;
           if (!address && firstWithCoord.address) address = firstWithCoord.address;
+          if (firstWithCoord.sggCode) sggCode = firstWithCoord.sggCode;
         } else {
-          const errMsg = "학교알리미에서 좌표를 찾지 못했습니다. [학교알리미 검색] 버튼으로 학교를 선택하거나 지도에서 직접 클릭해 주세요.";
+          const errMsg = "학교알리미에서 좌표를 찾지 못했습니다. 시·군·구를 선택해 [학교알리미 검색]을 누르거나 지도에서 직접 클릭해 주세요.";
           document.getElementById("new-school-coords-label").textContent = errMsg;
           showToast(errMsg, "warning");
           return;
@@ -3472,6 +3533,7 @@
         id: `custom-school-${Date.now()}`,
         name,
         address,
+        sggCode,
         lat,
         lon: lng,
         lng,
