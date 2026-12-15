@@ -360,6 +360,14 @@
               <button type="button" data-site-filter="started" class="site-filter-btn px-3 py-1.5 rounded-full text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition">착공신고 완료만 보기</button>
               <button type="button" data-site-filter="permit" class="site-filter-btn px-3 py-1.5 rounded-full text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-orange-50 hover:text-orange-800 transition">건축허가(착공 예정)만 보기</button>
             </div>
+            <!-- 실시간 조회 오류 안내 배너 (정상 0건과 명확히 구분) -->
+            <div id="live-fetch-error-banner" class="hidden rounded-2xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-900 flex items-start gap-2">
+              <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
+              <div class="min-w-0">
+                <p class="font-bold text-rose-900">오류가 발생했습니다. 잠시 후 다시 이용해 주세요.</p>
+                <p id="live-fetch-error-detail" class="text-xs text-rose-700 mt-0.5"></p>
+              </div>
+            </div>
             <div id="site-list-container" class="space-y-2.5 max-h-56 overflow-y-auto pr-1"></div>
           </div>
 
@@ -1109,6 +1117,9 @@
     // --- Leaflet Real Map ---
     const DEFAULT_VWORLD_KEY = "";
     const VWORLD_KEY_STORAGE = "edusafe_vworld_key_v1";
+    let _workerVWorldKeyCache = "";
+    let _workerVWorldDomainCache = "";
+    let _workerVWorldConfigPromise = null;
     let leafletMap = null;
     let streetLayer = null;
     let satelliteLayer = null;
@@ -1124,10 +1135,44 @@
         return DEFAULT_VWORLD_KEY.trim();
       }
       try {
-        return (localStorage.getItem(VWORLD_KEY_STORAGE) || "").trim();
-      } catch (e) {
-        return "";
+        const stored = (localStorage.getItem(VWORLD_KEY_STORAGE) || "").trim();
+        if (stored) return stored;
+      } catch (e) {}
+      return _workerVWorldKeyCache || "";
+    }
+
+    function getVWorldClientDomain() {
+      if (window.location && window.location.origin && window.location.origin.startsWith("http")) {
+        return window.location.origin;
       }
+      return _workerVWorldDomainCache || "https://ntpsb7-ai.github.io";
+    }
+
+    async function ensureVWorldKey() {
+      const existing = getVWorldKey();
+      if (existing) return existing;
+      if (_workerVWorldConfigPromise) return _workerVWorldConfigPromise;
+      _workerVWorldConfigPromise = (async () => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        try {
+          const resp = await fetch(`${LIVE_PROXY_URL}/?action=vworldConfig`, { signal: controller.signal });
+          if (resp.ok) {
+            const cfg = await resp.json();
+            if (cfg && cfg.ok && cfg.vworldKey) {
+              _workerVWorldKeyCache = String(cfg.vworldKey).trim();
+              if (cfg.vworldDomain) _workerVWorldDomainCache = String(cfg.vworldDomain).trim();
+              updateCadastralButtonUI();
+              return _workerVWorldKeyCache;
+            }
+          }
+        } catch (e) {} finally {
+          clearTimeout(timer);
+          _workerVWorldConfigPromise = null;
+        }
+        return "";
+      })();
+      return _workerVWorldConfigPromise;
     }
 
     function updateCadastralButtonUI() {
@@ -1226,42 +1271,296 @@
       return list;
     }
 
+    // --- 브라우저 브이월드(V-World) JSONP 직접 호출 유틸리티 (Cloudflare 520 우회) ---
+    let _vworldJsonpSeq = 0;
+
+    function vworldJsonpRequest(url, timeoutMs = 5000) {
+      return new Promise((resolve) => {
+        const cbName = `__vworldJsonpCb_${Date.now()}_${++_vworldJsonpSeq}`;
+        const script = document.createElement("script");
+        let settled = false;
+
+        const cleanup = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
+
+        const timer = setTimeout(() => {
+          cleanup();
+          resolve(null);
+        }, timeoutMs);
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
+
+        script.async = true;
+        script.onerror = () => {
+          cleanup();
+          resolve(null);
+        };
+        const sep = url.includes("?") ? "&" : "?";
+        script.src = `${url}${sep}callback=${encodeURIComponent(cbName)}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    async function resolveRegionCodesViaVWorldJSONP(lat, lon) {
+      const key = await ensureVWorldKey();
+      if (!key) return null;
+      const domain = getVWorldClientDomain();
+
+      for (const addrType of ["parcel", "both"]) {
+        const url =
+          `https://api.vworld.kr/req/address?service=address&request=getAddress&version=2.0` +
+          `&crs=epsg:4326&point=${encodeURIComponent(`${lon},${lat}`)}&format=json&type=${addrType}` +
+          `&zipcode=true&simple=false&key=${encodeURIComponent(key)}&domain=${encodeURIComponent(domain)}`;
+        const data = await vworldJsonpRequest(url, 5000);
+        if (data?.response?.status !== "OK") continue;
+        const results = data?.response?.result || [];
+        for (const r of results) {
+          const st = r?.structure || {};
+          const code10 = String(st.level4LC || "").replace(/[^0-9]/g, "");
+          if (code10.length >= 10) {
+            return {
+              sigunguCd: code10.slice(0, 5),
+              bjdongCd: code10.slice(5, 10),
+              regionName: r.text || `${st.level1 || ""} ${st.level2 || ""} ${st.level4L || ""}`.trim(),
+            };
+          }
+        }
+      }
+      return null;
+    }
+
+    async function geocodeAddressViaVWorldJSONP(address) {
+      const key = await ensureVWorldKey();
+      const rawAddr = String(address || "").trim();
+      if (!key || !rawAddr) return null;
+      const domain = getVWorldClientDomain();
+
+      // 지번 주소 끝의 "외 2필지", "일원" 등 불필요한 꼬리말 제거 변형 포함
+      const cleaned = rawAddr.replace(/\s*외\s*\d+필지.*$/g, "").replace(/\s*일원$/g, "").trim();
+      const addrCandidates = cleaned && cleaned !== rawAddr ? [cleaned, rawAddr] : [rawAddr];
+
+      for (const addr of addrCandidates) {
+        for (const addrType of ["PARCEL", "ROAD"]) {
+          const url =
+            `https://api.vworld.kr/req/address?service=address&request=getCoord&version=2.0` +
+            `&crs=epsg:4326&address=${encodeURIComponent(addr)}&refine=true&simple=false` +
+            `&format=json&type=${addrType}&key=${encodeURIComponent(key)}&domain=${encodeURIComponent(domain)}`;
+          const data = await vworldJsonpRequest(url, 4500);
+          if (data?.response?.status === "OK") {
+            const pt = data?.response?.result?.point;
+            if (pt && pt.x && pt.y) {
+              const y = parseFloat(pt.y);
+              const x = parseFloat(pt.x);
+              if (!Number.isNaN(y) && !Number.isNaN(x)) {
+                return { lat: y, lon: x };
+              }
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function haversineMetersClient(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function makeParcelPolygonClient(lat, lon, halfM = 18) {
+      const dLat = halfM / 111320;
+      const dLon = halfM / (111320 * Math.cos((lat * Math.PI) / 180));
+      return [
+        [Number((lat + dLat).toFixed(6)), Number((lon - dLon).toFixed(6))],
+        [Number((lat + dLat).toFixed(6)), Number((lon + dLon).toFixed(6))],
+        [Number((lat - dLat).toFixed(6)), Number((lon + dLon).toFixed(6))],
+        [Number((lat - dLat).toFixed(6)), Number((lon - dLon).toFixed(6))]
+      ];
+    }
+
+    async function enrichUnresolvedPermitsWithVWorldJSONP(unresolvedPermits, schoolLat, schoolLon, radiusM) {
+      if (!Array.isArray(unresolvedPermits) || unresolvedPermits.length === 0) {
+        return { sites: [], geocodedCount: 0 };
+      }
+      const key = await ensureVWorldKey();
+      if (!key) {
+        return { sites: [], geocodedCount: 0 };
+      }
+
+      const enriched = [];
+      let geocodedCount = 0;
+      const batchSize = 4;
+      for (let i = 0; i < unresolvedPermits.length; i += batchSize) {
+        const chunk = unresolvedPermits.slice(i, i + batchSize);
+        const geos = await Promise.all(chunk.map((item) => geocodeAddressViaVWorldJSONP(item.address)));
+        for (let j = 0; j < chunk.length; j++) {
+          const item = chunk[j];
+          const geo = geos[j];
+          if (!geo) continue;
+          geocodedCount++;
+
+          const centerDist = haversineMetersClient(schoolLat, schoolLon, geo.lat, geo.lon);
+          if (centerDist > radiusM + 100) continue;
+          const estBoundaryDist = Math.max(0, Number((centerDist - 55).toFixed(1)));
+          if (estBoundaryDist > radiusM) continue;
+
+          const candidateSite = {
+            ...item,
+            distanceM: estBoundaryDist,
+            lat: Number(geo.lat.toFixed(6)),
+            lon: Number(geo.lon.toFixed(6)),
+            boundaryLatLng: makeParcelPolygonClient(geo.lat, geo.lon),
+            closestLine: [[schoolLat, schoolLon], [geo.lat, geo.lon]],
+            read: false
+          };
+          const judge = evaluateSite(candidateSite);
+          candidateSite.channel = judge.isTarget
+            ? "실시간 조회 (평가 대상)"
+            : "실시간 조회 (100m 이내 참고)";
+          enriched.push(candidateSite);
+        }
+      }
+      return { sites: enriched, geocodedCount };
+    }
+
     async function fetchLiveSitesForSchool(school, showFeedback = false) {
       if (!school) return false;
       const [lat, lon] = getSchoolLatLng(school);
-      const sggParam = school.sggCode ? `&sggCode=${encodeURIComponent(school.sggCode)}` : "";
-      const url = `${LIVE_PROXY_URL}/?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&schoolName=${encodeURIComponent(school.name)}&address=${encodeURIComponent(school.address || "")}${sggParam}&radiusM=100`;
+      const radiusM = 100;
+      const prevSites = Array.isArray(school.sites) ? school.sites : [];
+
       const btn = document.getElementById("btn-live-proxy-fetch");
       if (btn) {
         btn.disabled = true;
         btn.classList.add("opacity-60");
       }
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
+      let fetchTimer = null;
+
+      const handleLookupError = (detailMsg) => {
+        const keepNote = prevSites.length > 0
+          ? `기존 저장된 공사 목록(${prevSites.length}건)을 그대로 유지합니다.`
+          : "API 통신 또는 서버 응답 오류로 실시간 공사 목록을 불러오지 못했습니다.";
+        school._liveFetchError = detailMsg ? `${keepNote} (${detailMsg})` : keepNote;
+        renderAll(false);
+        showToast(
+          prevSites.length > 0
+            ? `오류가 발생했습니다. 잠시 후 다시 이용해 주세요. (기존 ${prevSites.length}건 유지)`
+            : "오류가 발생했습니다. 잠시 후 다시 이용해 주세요.",
+          "warning"
+        );
+      };
+
       try {
+        school._liveFetchError = "";
         if (showFeedback) showToast(`'${school.name}' 주변 건축HUB 실시간 조회 중...`);
+
+        // 1) 브라우저에서 브이월드 getAddress JSONP를 직접 호출해 sigunguCd(5자리)·bjdongCd(5자리) 선조회 (Cloudflare 520 우회)
+        let sigunguCd = String(school.sigunguCd || "").replace(/[^0-9]/g, "").slice(0, 5);
+        let bjdongCd = String(school.bjdongCd || "").replace(/[^0-9]/g, "").slice(0, 5);
+        const vworldKey = await ensureVWorldKey();
+        if ((sigunguCd.length !== 5 || bjdongCd.length !== 5) && vworldKey) {
+          const vwRegion = await resolveRegionCodesViaVWorldJSONP(lat, lon);
+          if (vwRegion) {
+            sigunguCd = vwRegion.sigunguCd;
+            bjdongCd = vwRegion.bjdongCd;
+            school.sigunguCd = sigunguCd;
+            school.bjdongCd = bjdongCd;
+          }
+        }
+
+        const params = new URLSearchParams({
+          lat: String(lat),
+          lon: String(lon),
+          schoolName: school.name || "선택 학교",
+          address: school.address || "",
+          radiusM: String(radiusM)
+        });
+        if (school.sggCode) params.set("sggCode", school.sggCode);
+        if (sigunguCd.length === 5) params.set("sigunguCd", sigunguCd);
+        if (bjdongCd.length === 5) params.set("bjdongCd", bjdongCd);
+        if (vworldKey) params.set("clientVWorld", "1");
+
+        const url = `${LIVE_PROXY_URL}/?${params.toString()}`;
+        const controller = new AbortController();
+        fetchTimer = setTimeout(() => controller.abort(), 15000);
         const resp = await fetch(url, { signal: controller.signal });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const data = await resp.json();
-        if (data && data.ok && Array.isArray(data.sites)) {
-          school.sites = data.sites;
-          const filtered = getFilteredSites(school);
-          selectedSiteId = filtered[0]?.id || school.sites[0]?.id || null;
+        clearTimeout(fetchTimer);
+        fetchTimer = null;
+
+        let data = null;
+        try {
+          data = await resp.json();
+        } catch (e) {}
+
+        if (!resp.ok || !data || !data.ok || !Array.isArray(data.sites)) {
+          const errDetail = (data && data.error) || `HTTP ${resp.status}`;
+          handleLookupError(errDetail);
+          return false;
+        }
+
+        let liveSites = [...data.sites];
+
+        // 2) Worker에서 지오코딩 실패한 공사 주소는 브라우저 브이월드 getCoord JSONP로 좌표 보강
+        const unresolved = Array.isArray(data.unresolvedPermits) ? data.unresolvedPermits : [];
+        if (unresolved.length > 0) {
+          const geoRes = await enrichUnresolvedPermitsWithVWorldJSONP(unresolved, lat, lon, radiusM);
+          // 미지오코딩 건이 있는데 브라우저에서도 단 1건도 좌표 변환하지 못했고 기존 결과도 0건이면 정상 0건이 아닌 조회 오류로 처리
+          if (liveSites.length === 0 && geoRes.geocodedCount === 0) {
+            handleLookupError("공사 현장 주소 좌표 변환 실패");
+            return false;
+          }
+          const seenKeys = new Set(liveSites.map((s) => `${s.address || ""}|${s.name || ""}`));
+          for (const s of geoRes.sites) {
+            const k = `${s.address || ""}|${s.name || ""}`;
+            if (!seenKeys.has(k)) {
+              seenKeys.add(k);
+              liveSites.push(s);
+            }
+          }
+        }
+
+        liveSites.sort((a, b) => (Number(a.distanceM) || 0) - (Number(b.distanceM) || 0));
+
+        // 3) data.json 기존 데이터 보호: 기존 저장된 공사 목록이 있는데 실시간 조회 결과가 0건이면 0건으로 덮어쓰지 않고 유지
+        if (liveSites.length === 0 && prevSites.length > 0) {
+          school._liveFetchError = "";
           renderAll(false);
-          if (showFeedback || data.sites.length > 0) {
-            showToast(`'${school.name}' 실시간 조회 완료: 주변 공사 ${data.sites.length}건 감지`, "success");
+          if (showFeedback) {
+            showToast(
+              `'${school.name}' 실시간 조회 결과가 0건이어서 기존 저장된 공사 목록(${prevSites.length}건)을 유지합니다.`,
+              "warning"
+            );
           }
           return true;
         }
-        if (showFeedback) {
-          showToast(`실시간 조회 응답 오류: ${(data && data.error) || "데이터 없음"}`, "warning");
+
+        school._liveFetchError = "";
+        school.sites = liveSites;
+        const filtered = getFilteredSites(school);
+        selectedSiteId = filtered[0]?.id || school.sites[0]?.id || null;
+        renderAll(false);
+        if (showFeedback || liveSites.length > 0) {
+          showToast(`'${school.name}' 실시간 조회 완료: 주변 공사 ${liveSites.length}건 감지`, "success");
         }
+        return true;
       } catch (err) {
-        if (showFeedback) {
-          showToast("중계 서버 연결 대기 중입니다. Cloudflare Worker 배포 후 다시 시도해 주세요.", "warning");
-        }
+        // 네트워크/타임아웃 오류 시 기존 school.sites 유지 + 오류 안내 배너/토스트 표시
+        handleLookupError(err && err.name === "AbortError" ? "응답 시간 초과" : "네트워크 연결 오류");
       } finally {
-        clearTimeout(timer);
+        if (fetchTimer) clearTimeout(fetchTimer);
         if (btn) {
           btn.disabled = false;
           btn.classList.remove("opacity-60");
@@ -1734,9 +2033,26 @@
           : "site-filter-btn px-3 py-1.5 rounded-full text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition tabular-nums";
       });
 
+      const errBanner = document.getElementById("live-fetch-error-banner");
+      const errDetailEl = document.getElementById("live-fetch-error-detail");
+      const liveErr = (school && school._liveFetchError) ? String(school._liveFetchError) : "";
+      if (errBanner) {
+        if (liveErr) {
+          errBanner.classList.remove("hidden");
+          if (errDetailEl) errDetailEl.textContent = liveErr;
+        } else {
+          errBanner.classList.add("hidden");
+          if (errDetailEl) errDetailEl.textContent = "";
+        }
+      }
+
       const filtered = getFilteredSites(school);
       if (allSites.length === 0) {
-        container.innerHTML = `<div class="text-center py-6 text-sm text-slate-500">감지된 주변 공사가 없습니다. 상단의 [실시간 조회]를 누르거나 수동 측정 탭에서 직접 등록할 수 있습니다.</div>`;
+        if (liveErr) {
+          container.innerHTML = `<div class="text-center py-6 text-sm font-semibold text-rose-700">오류가 발생했습니다. 잠시 후 다시 이용해 주세요.</div>`;
+        } else {
+          container.innerHTML = `<div class="text-center py-6 text-sm text-slate-500">감지된 주변 공사가 없습니다. 상단의 [실시간 조회]를 누르거나 수동 측정 탭에서 직접 등록할 수 있습니다.</div>`;
+        }
         return;
       }
       if (filtered.length === 0) {
@@ -1795,11 +2111,19 @@
       };
 
       if (!site) {
+        const curSchool = getCurrentSchool();
+        const hasLiveErr = Boolean(curSchool && curSchool._liveFetchError);
         const badgeEl = document.getElementById("detail-badge");
-        badgeEl.textContent = "대기 중";
-        badgeEl.className = "inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2 bg-slate-100 text-slate-600";
-        document.getElementById("detail-title").textContent = "감지된 주변 공사가 없습니다";
-        document.getElementById("detail-address").textContent = "수동 측정 판별 탭에서 직접 현장을 등록할 수 있습니다.";
+        badgeEl.textContent = hasLiveErr ? "조회 오류" : "대기 중";
+        badgeEl.className = hasLiveErr
+          ? "inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2 bg-rose-100 text-rose-700"
+          : "inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2 bg-slate-100 text-slate-600";
+        document.getElementById("detail-title").textContent = hasLiveErr
+          ? "오류가 발생했습니다. 잠시 후 다시 이용해 주세요."
+          : "감지된 주변 공사가 없습니다";
+        document.getElementById("detail-address").textContent = hasLiveErr
+          ? "실시간 공사 조회에 실패했습니다. 잠시 후 상단의 [실시간 조회]를 다시 눌러 주세요."
+          : "수동 측정 판별 탭에서 직접 현장을 등록할 수 있습니다.";
         document.getElementById("detail-distance").textContent = "-";
         document.getElementById("detail-height").textContent = "-";
         document.getElementById("detail-type").textContent = "-";
@@ -1809,8 +2133,12 @@
         document.getElementById("detail-status").textContent = "-";
         document.getElementById("detail-period").textContent = "-";
         const reasonBox = document.getElementById("detail-reason-box");
-        reasonBox.textContent = "현재 선택된 학교 주변 100m 이내에 등록된 공사가 없습니다.";
-        reasonBox.className = "rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border bg-slate-50 border-slate-200 text-slate-700";
+        reasonBox.textContent = hasLiveErr
+          ? curSchool._liveFetchError
+          : "현재 선택된 학교 주변 100m 이내에 등록된 공사가 없습니다.";
+        reasonBox.className = hasLiveErr
+          ? "rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border bg-rose-50 border-rose-200 text-rose-800"
+          : "rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border bg-slate-50 border-slate-200 text-slate-700";
         setGoBtnState(false);
         return;
       }

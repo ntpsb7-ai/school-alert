@@ -309,6 +309,62 @@ async function reverseGeocodeInWorker(lat, lon) {
   }
 }
 
+/**
+ * 5자리 시군구 코드로 SIDO_SGG_LIST에서 { sido, sidoNm, sggCode, sggNm } 조회
+ */
+function findSggByCode(sggCode) {
+  const code = String(sggCode || "").replace(/[^0-9]/g, "").slice(0, 5);
+  if (code.length !== 5) return null;
+  for (const s of SIDO_SGG_LIST) {
+    for (const [c, nm] of s.sggs) {
+      if (c === code) {
+        return { sido: s.sido, sidoNm: s.sidoNm, sggCode: c, sggNm: nm };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * 행안부 법정동코드 API(StanReginCd) 조회 헬퍼 (공공데이터포털 API_KEY 재사용)
+ */
+async function fetchStanReginCdRows(queryName, apiKey, numOfRows = 30) {
+  if (!apiKey || !queryName) return [];
+  try {
+    const encodedKey = apiKey.includes("%") ? apiKey : encodeURIComponent(apiKey);
+    const url =
+      `https://apis.data.go.kr/1741000/StanReginCd/getStanReginCdList` +
+      `?serviceKey=${encodedKey}&pageNo=1&numOfRows=${numOfRows}&type=json&locatadd_nm=${encodeURIComponent(queryName)}`;
+    const resp = await fetch(url);
+    if (!resp.ok) return [];
+    const text = await resp.text();
+    if (!text.trim()) return [];
+    if (text.trim().startsWith("{")) {
+      const data = JSON.parse(text);
+      const rows = data?.StanReginCd?.[1]?.row;
+      if (Array.isArray(rows)) return rows;
+      if (rows) return [rows];
+      return [];
+    }
+    // XML 폴백 파싱
+    const items = [];
+    const rowRe = /<row>([\s\S]*?)<\/row>/g;
+    const tagRe = /<([a-zA-Z0-9_]+)>([^<]*)<\/\1>/g;
+    let m;
+    while ((m = rowRe.exec(text)) !== null) {
+      const obj = {};
+      let tm;
+      while ((tm = tagRe.exec(m[1])) !== null) {
+        obj[tm[1]] = tm[2].trim();
+      }
+      items.push(obj);
+    }
+    return items;
+  } catch (e) {
+    return [];
+  }
+}
+
 async function resolveRegionCodesFallback(lat, lon, address, sggCodeParam, env) {
   let effectiveAddress = String(address || "").trim();
   let inferred = inferSggFromText(effectiveAddress);
@@ -316,14 +372,18 @@ async function resolveRegionCodesFallback(lat, lon, address, sggCodeParam, env) 
   if (sigunguCd.length !== 5 && inferred) {
     sigunguCd = inferred.sggCode;
   }
+  if (!inferred && sigunguCd.length === 5) {
+    inferred = findSggByCode(sigunguCd);
+  }
 
-  // 주소가 없거나 시군구를 찾지 못했으면 좌표 역지오코딩으로 한글 행정구역명(시·도/시·군·구/동·읍·면) 획득
-  if (sigunguCd.length !== 5 || !/([가-힣0-9]{1,8}(?:동|읍|면|가))/.test(effectiveAddress)) {
+  // 주소가 없거나 시군구 또는 읍·면·동 정보가 없으면 좌표 역지오코딩으로 한글 행정구역명 획득
+  if (sigunguCd.length !== 5 || !/([가-힣0-9]{1,8}(?:동|읍|면|가|리))/.test(effectiveAddress)) {
     const revAddr = await reverseGeocodeInWorker(lat, lon);
     if (revAddr) {
       effectiveAddress = effectiveAddress ? `${effectiveAddress} ${revAddr}` : revAddr;
       if (!inferred) inferred = inferSggFromText(revAddr);
       if (sigunguCd.length !== 5 && inferred) sigunguCd = inferred.sggCode;
+      if (!inferred && sigunguCd.length === 5) inferred = findSggByCode(sigunguCd);
     }
   }
 
@@ -331,57 +391,90 @@ async function resolveRegionCodesFallback(lat, lon, address, sggCodeParam, env) 
     return { ok: false, error: `좌표(${lat},${lon}) 및 주소에서 5자리 시군구 코드를 판별하지 못했습니다.` };
   }
 
-  // 주소에서 동/읍/면 추출 후 행안부 법정동코드 API 조회 시도 (기존 API_KEY 재사용)
-  const dongMatch = effectiveAddress.match(/([가-힣0-9]{1,8}(?:동|읍|면|가))/);
-  const queryName = inferred
-    ? `${inferred.sidoNm} ${inferred.sggNm}${dongMatch ? " " + dongMatch[1] : ""}`
-    : (dongMatch ? dongMatch[1] : "");
-
-  if (env.API_KEY && queryName) {
-    try {
-      const encodedKey = env.API_KEY.includes("%") ? env.API_KEY : encodeURIComponent(env.API_KEY);
-      const url =
-        `https://apis.data.go.kr/1741000/StanReginCd/getStanReginCdList` +
-        `?serviceKey=${encodedKey}&pageNo=1&numOfRows=10&type=json&locatadd_nm=${encodeURIComponent(queryName)}`;
-      const resp = await fetch(url);
-      if (resp.ok) {
-        const data = await resp.json();
-        const rows = data?.StanReginCd?.[1]?.row || [];
-        for (const row of rows) {
-          const code10 = String(row.region_cd || "").replace(/[^0-9]/g, "");
-          if (code10.length >= 10 && code10.startsWith(sigunguCd) && code10.slice(5, 10) !== "00000") {
-            return {
-              ok: true,
-              source: "stanregincd_fallback",
-              sigunguCd: code10.slice(0, 5),
-              bjdongCd: code10.slice(5, 10),
-              regionName: row.locatadd_nm || queryName,
-            };
-          }
-        }
-      }
-    } catch (e) {}
+  // 주소/역지오코딩 결과에서 모든 동·읍·면·가·리 토큰 추출 (행정동 숫자 제거 변형 포함: 예 "이태원1동" -> "이태원동")
+  const dongMatches = Array.from(effectiveAddress.matchAll(/([가-힣0-9]{1,8}(?:동|읍|면|가|리))/g)).map((m) => m[1]);
+  const dongCandidates = [];
+  for (const dm of dongMatches) {
+    if (!dongCandidates.includes(dm)) dongCandidates.push(dm);
+    const normalized = dm.replace(/[0-9]+(?=동$)/, "").replace(/본(?=동$)/, "");
+    if (normalized && normalized !== dm && !dongCandidates.includes(normalized)) {
+      dongCandidates.push(normalized);
+    }
   }
 
-  // 행안부 API 미활용/도로명 주소인 경우에도 sigunguCd로 건축HUB 조회 가능하도록 반환
+  const sggPrefix = inferred ? `${inferred.sidoNm} ${inferred.sggNm}` : "";
+
+  // 1단계: 행안부 StanReginCd API로 시군구 + 동/읍/면 정확 매칭 시도
+  if (env.API_KEY && dongCandidates.length > 0) {
+    for (const dongToken of dongCandidates.slice(0, 3)) {
+      const qName = sggPrefix ? `${sggPrefix} ${dongToken}` : dongToken;
+      const rows = await fetchStanReginCdRows(qName, env.API_KEY, 15);
+      for (const row of rows) {
+        const code10 = String(row.region_cd || "").replace(/[^0-9]/g, "");
+        if (code10.length >= 10 && code10.startsWith(sigunguCd) && code10.slice(5, 10) !== "00000") {
+          return {
+            ok: true,
+            source: "stanregincd_fallback",
+            sigunguCd: code10.slice(0, 5),
+            bjdongCd: code10.slice(5, 10),
+            candidateBjdongCds: [code10.slice(5, 10)],
+            regionName: row.locatadd_nm || qName,
+          };
+        }
+      }
+    }
+  }
+
+  // 2단계: 동 명칭 매칭 실패 시 시군구 전체 법정동 목록을 행안부 StanReginCd API로 조회해 매칭/대체 목록 확보
+  const candidateBjdongCds = [];
+  if (env.API_KEY && sggPrefix) {
+    const sggRows = await fetchStanReginCdRows(sggPrefix, env.API_KEY, 100);
+    const addrCompact = effectiveAddress.replace(/\s+/g, "");
+    for (const row of sggRows) {
+      const code10 = String(row.region_cd || "").replace(/[^0-9]/g, "");
+      if (code10.length < 10 || !code10.startsWith(sigunguCd)) continue;
+      const bj = code10.slice(5, 10);
+      if (bj === "00000") continue;
+
+      const locNm = String(row.locatadd_nm || "").trim();
+      const lastToken = locNm.split(/\s+/).pop() || "";
+      if (lastToken && lastToken.length >= 2 && addrCompact.includes(lastToken)) {
+        return {
+          ok: true,
+          source: "stanregincd_sgg_match",
+          sigunguCd: code10.slice(0, 5),
+          bjdongCd: bj,
+          candidateBjdongCds: [bj],
+          regionName: locNm || sggPrefix,
+        };
+      }
+      if (!candidateBjdongCds.includes(bj)) {
+        candidateBjdongCds.push(bj);
+      }
+    }
+  }
+
+  // 행안부 API 미매칭 시에도 sigunguCd + 시군구 내 법정동 후보 목록을 함께 반환해 누락 방지
   return {
     ok: true,
-    source: "address_sgg_fallback",
+    source: candidateBjdongCds.length > 0 ? "stanregincd_sgg_list_fallback" : "address_sgg_fallback",
     sigunguCd,
     bjdongCd: "",
-    regionName: inferred ? `${inferred.sidoNm} ${inferred.sggNm}` : effectiveAddress,
+    candidateBjdongCds,
+    regionName: sggPrefix || effectiveAddress,
   };
 }
 
 /**
  * 브이월드 Geocoder 2.0(getCoord) -> 실패(520 등) 시 Nominatim 폴백 (공사 현장 주소 좌표 변환용)
+ * ctx.vworldBlocked 플래그로 동일 요청 내 반복 520 호출 방지, ctx.nominatimBudget으로 서브요청 한도 보호
  */
-async function geocodeAddressSafe(address, env, domain) {
+async function geocodeAddressSafe(address, env, domain, ctx = {}) {
   const key = (env.VWORLD_API_KEY || "").trim();
   const cleanAddr = String(address || "").trim();
   if (!cleanAddr) return null;
 
-  if (key) {
+  if (key && !ctx.vworldBlocked) {
     const headers = {
       Referer: `${domain.replace(/\/+$/, "")}/`,
       Origin: domain.replace(/\/+$/, ""),
@@ -394,7 +487,13 @@ async function geocodeAddressSafe(address, env, domain) {
           `&crs=epsg:4326&address=${encodeURIComponent(cleanAddr)}&refine=true&simple=false` +
           `&format=json&type=${addrType}&key=${encodeURIComponent(key)}&domain=${encodeURIComponent(domain)}`;
         const resp = await fetch(url, { headers });
-        if (!resp.ok) continue;
+        if (!resp.ok) {
+          if (resp.status === 520 || resp.status === 403 || resp.status >= 500) {
+            ctx.vworldBlocked = true;
+            break;
+          }
+          continue;
+        }
         const data = await resp.json();
         if (data?.response?.status === "OK") {
           const pt = data.response.result?.point;
@@ -406,7 +505,17 @@ async function geocodeAddressSafe(address, env, domain) {
     }
   }
 
-  // 브이월드 520/오류 시 공사 현장 주소 좌표 폴백
+  // 브라우저에서 브이월드 JSONP 지오코딩이 가능한 경우(clientVWorld=1), Worker의 VWorld가 차단되면
+  // 부정확한 Nominatim 대신 unresolvedPermits로 내려 브라우저 브이월드 getCoord JSONP로 정확 좌표 보강
+  if (ctx.clientVWorld && ctx.vworldBlocked) {
+    return null;
+  }
+
+  // 브이월드 520/오류 시 공사 현장 주소 좌표 Nominatim 폴백 (서브요청 한도 내)
+  if (typeof ctx.nominatimBudget === "number") {
+    if (ctx.nominatimBudget <= 0) return null;
+    ctx.nominatimBudget--;
+  }
   try {
     const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=${encodeURIComponent(cleanAddr)}`;
     const resp = await fetch(url, { headers: { "User-Agent": "SchoolAlertProxy/1.0" } });
@@ -637,43 +746,165 @@ async function handleSearchSchools(searchParams, env, domain) {
   });
 }
 
-async function fetchArchHubPermits(sigunguCd, bjdongCd, apiKey) {
+async function fetchArchHubPage(sigunguCd, bjdongCd, apiKey, pageNo = 1, numOfRows = 300) {
   const encodedKey = apiKey.includes("%") ? apiKey : encodeURIComponent(apiKey);
   let url =
     `https://apis.data.go.kr/1613000/ArchPmsHubService/getApBasisOulnInfo` +
-    `?serviceKey=${encodedKey}&sigunguCd=${sigunguCd}&numOfRows=100&pageNo=1&_type=json`;
+    `?serviceKey=${encodedKey}&sigunguCd=${sigunguCd}&numOfRows=${numOfRows}&pageNo=${pageNo}&_type=json`;
   if (bjdongCd) {
     url += `&bjdongCd=${bjdongCd}`;
   }
 
-  const resp = await fetch(url);
-  const text = await resp.text();
-  if (!resp.ok || !text.trim()) return [];
+  try {
+    const resp = await fetch(url);
+    const text = await resp.text();
+    if (!resp.ok) {
+      return { ok: false, totalCount: 0, items: [], error: `건축HUB HTTP ${resp.status}` };
+    }
+    if (!text.trim()) {
+      return { ok: false, totalCount: 0, items: [], error: "건축HUB 빈 응답" };
+    }
 
-  let items = [];
-  if (text.trim().startsWith("{")) {
-    try {
-      const parsed = JSON.parse(text);
-      const raw = parsed?.response?.body?.items?.item;
+    let totalCount = 0;
+    let items = [];
+    if (text.trim().startsWith("{")) {
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch (e) {
+        return { ok: false, totalCount: 0, items: [], error: "건축HUB JSON 파싱 실패" };
+      }
+      const header = parsed?.response?.header || {};
+      const resultCode = String(header.resultCode || "").trim();
+      if (resultCode && resultCode !== "00" && resultCode !== "0") {
+        return {
+          ok: false,
+          totalCount: 0,
+          items: [],
+          error: `건축HUB API 오류(${resultCode}): ${header.resultMsg || "조회 실패"}`,
+        };
+      }
+      const body = parsed?.response?.body || {};
+      totalCount = parseInt(body.totalCount || "0", 10) || 0;
+      const raw = body?.items?.item;
       if (Array.isArray(raw)) items = raw;
       else if (raw) items = [raw];
-    } catch (e) {}
-  } else {
-    items = parseXmlItems(text);
+    } else {
+      const errMsgMatch = text.match(/<returnAuthMsg>([^<]+)<\/returnAuthMsg>/);
+      if (errMsgMatch) {
+        return { ok: false, totalCount: 0, items: [], error: `건축HUB 인증 오류: ${errMsgMatch[1].trim()}` };
+      }
+      const rcMatch = text.match(/<resultCode>([^<]+)<\/resultCode>/);
+      const rmMatch = text.match(/<resultMsg>([^<]+)<\/resultMsg>/);
+      if (rcMatch && rcMatch[1].trim() !== "00" && rcMatch[1].trim() !== "0") {
+        return {
+          ok: false,
+          totalCount: 0,
+          items: [],
+          error: `건축HUB API 오류(${rcMatch[1].trim()}): ${(rmMatch && rmMatch[1].trim()) || "조회 실패"}`,
+        };
+      }
+      const tcMatch = text.match(/<totalCount>(\d+)<\/totalCount>/);
+      totalCount = tcMatch ? parseInt(tcMatch[1], 10) : 0;
+      items = parseXmlItems(text);
+    }
+    return { ok: true, totalCount, items, error: null };
+  } catch (e) {
+    return { ok: false, totalCount: 0, items: [], error: e.message || "건축HUB 통신 오류" };
   }
+}
 
+function filterActivePermits(items) {
   const cutoffYear = new Date().getFullYear() - 3;
-  return items.filter((item) => {
-    if (cleanDate8(item.useAprDay)) return false;
+  const seen = new Set();
+  const active = [];
+  for (const item of items) {
+    if (cleanDate8(item.useAprDay)) continue;
     const refDate =
       cleanDate8(item.realStcnsDay) ||
       cleanDate8(item.stcnsDay) ||
       cleanDate8(item.archPmsDay) ||
       cleanDate8(item.pmsDay) ||
       cleanDate8(item.stcnsSchedDay);
-    if (!refDate) return false;
-    return parseInt(refDate.slice(0, 4), 10) >= cutoffYear;
-  });
+    if (!refDate) continue;
+    if (parseInt(refDate.slice(0, 4), 10) < cutoffYear) continue;
+    const dedupKey = item.mgmPmsrgstPk || `${(item.platPlc || "").trim()}|${(item.bldNm || "").trim()}|${refDate}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+    active.push(item);
+  }
+  return active;
+}
+
+async function fetchArchHubPermitsForRegion(sigunguCd, bjdongCd, apiKey, maxPages = 6) {
+  const numOfRows = 300;
+  const first = await fetchArchHubPage(sigunguCd, bjdongCd, apiKey, 1, numOfRows);
+  if (!first.ok) {
+    return { ok: false, permits: [], error: first.error };
+  }
+  const allItems = [...first.items];
+  const totalPages = Math.max(1, Math.ceil(first.totalCount / numOfRows));
+
+  if (totalPages > 1) {
+    // 최근 인허가/착공 건은 뒤쪽 페이지에 분포하는 경우가 많으므로, 페이지가 많을 때는 마지막 페이지들 우선 조회
+    const extraPages = [];
+    if (totalPages <= maxPages) {
+      for (let p = 2; p <= totalPages; p++) extraPages.push(p);
+    } else {
+      const tailCount = Math.max(1, maxPages - 1);
+      const startTail = Math.max(2, totalPages - tailCount + 1);
+      for (let p = startTail; p <= totalPages; p++) extraPages.push(p);
+    }
+    const extraResults = await Promise.all(
+      extraPages.map((p) => fetchArchHubPage(sigunguCd, bjdongCd, apiKey, p, numOfRows))
+    );
+    for (const r of extraResults) {
+      if (r.ok) allItems.push(...r.items);
+    }
+  }
+  return { ok: true, permits: filterActivePermits(allItems), error: null };
+}
+
+async function fetchArchHubPermits(sigunguCd, bjdongCd, apiKey, candidateBjdongCds = []) {
+  // 1) bjdongCd가 있는 정상 경로: 페이지네이션 포함해 최신 미준공 공사 전체 확보
+  if (bjdongCd) {
+    return await fetchArchHubPermitsForRegion(sigunguCd, bjdongCd, apiKey, 6);
+  }
+
+  // 2) bjdongCd 누락 시 대체 경로:
+  //    (a) sigunguCd 단독 조회(첫 페이지 + 최신 끝 페이지들)로 누락 방지
+  const combined = [];
+  let hadSuccess = false;
+  let lastError = "";
+
+  const sggOnly = await fetchArchHubPermitsForRegion(sigunguCd, "", apiKey, 5);
+  if (sggOnly.ok) {
+    hadSuccess = true;
+    combined.push(...sggOnly.permits);
+  } else if (sggOnly.error) {
+    lastError = sggOnly.error;
+  }
+
+  //    (b) 결과가 부족하고 행안부 StanReginCd에서 확보한 시군구 내 법정동 목록이 있으면 병렬 보강 조회
+  if (combined.length < 10 && Array.isArray(candidateBjdongCds) && candidateBjdongCds.length > 0) {
+    const sampleDongs = candidateBjdongCds.slice(0, 8);
+    const dongResults = await Promise.all(
+      sampleDongs.map((bj) => fetchArchHubPermitsForRegion(sigunguCd, bj, apiKey, 2))
+    );
+    for (const r of dongResults) {
+      if (r.ok) {
+        hadSuccess = true;
+        combined.push(...r.permits);
+      } else if (r.error) {
+        lastError = r.error;
+      }
+    }
+  }
+
+  if (!hadSuccess) {
+    return { ok: false, permits: [], error: lastError || "건축HUB API 조회에 실패했습니다." };
+  }
+  return { ok: true, permits: filterActivePermits(combined), error: null };
 }
 
 export default {
@@ -685,6 +916,15 @@ export default {
     const { searchParams } = new URL(request.url);
     const domain = getVWorldDomain(env, request);
     const action = (searchParams.get("action") || "").trim();
+
+    // 브라우저에서 브이월드 JSONP(getAddress/getCoord) 및 연속지적도 WMS 직접 호출 시 사용할 공개 도메인 키 제공
+    if (action === "vworldConfig") {
+      return jsonResponse({
+        ok: true,
+        vworldKey: (env.VWORLD_API_KEY || "").trim(),
+        vworldDomain: domain,
+      });
+    }
 
     if (action === "searchSchools") {
       try {
@@ -699,9 +939,10 @@ export default {
     const schoolName = (searchParams.get("schoolName") || "선택 학교").trim();
     const address = (searchParams.get("address") || "").trim();
     const sggCodeParam = (searchParams.get("sggCode") || "").trim();
+    const clientVWorld = searchParams.get("clientVWorld") === "1";
     const radiusM = Math.min(200, Math.max(50, parseFloat(searchParams.get("radiusM") || "100")));
-    let sigunguCd = (searchParams.get("sigunguCd") || "").trim();
-    let bjdongCd = (searchParams.get("bjdongCd") || "").trim();
+    let sigunguCd = (searchParams.get("sigunguCd") || "").replace(/[^0-9]/g, "").slice(0, 5);
+    let bjdongCd = (searchParams.get("bjdongCd") || "").replace(/[^0-9]/g, "").slice(0, 5);
 
     if (Number.isNaN(lat) || Number.isNaN(lon)) {
       return jsonResponse({ ok: false, error: "lat, lon 좌표 파라미터가 필요합니다." }, 400);
@@ -713,7 +954,10 @@ export default {
     try {
       let regionName = "";
       let regionSource = "param";
-      if (!sigunguCd || !bjdongCd) {
+      let candidateBjdongCds = [];
+      const geoCtx = { vworldBlocked: false, clientVWorld, nominatimBudget: 12 };
+
+      if (sigunguCd.length !== 5 || bjdongCd.length !== 5) {
         const vw = await resolveRegionCodesWithVWorld(lat, lon, env, domain);
         if (vw.ok) {
           sigunguCd = vw.sigunguCd;
@@ -721,8 +965,11 @@ export default {
           regionName = vw.regionName;
           regionSource = vw.source;
         } else {
-          // 브이월드 HTTP 520 등 장애 시 좌표 역지오코딩 + 학교 주소·시군구 코드 기반 안전한 대체 경로로 자동 전환
-          const fb = await resolveRegionCodesFallback(lat, lon, address || schoolName, sggCodeParam, env);
+          if (String(vw.error || "").includes("520") || String(vw.error || "").includes("403")) {
+            geoCtx.vworldBlocked = true;
+          }
+          // 브이월드 HTTP 520 등 장애 시 좌표 역지오코딩 + 학교 주소·시군구 코드 + 행안부 StanReginCd API 대체 경로로 전환
+          const fb = await resolveRegionCodesFallback(lat, lon, address || schoolName, sigunguCd || sggCodeParam, env);
           if (!fb.ok) {
             return jsonResponse({
               ok: false,
@@ -731,28 +978,46 @@ export default {
           }
           sigunguCd = fb.sigunguCd;
           bjdongCd = fb.bjdongCd;
+          candidateBjdongCds = fb.candidateBjdongCds || [];
           regionName = fb.regionName;
           regionSource = `${fb.source} (vworld_err: ${vw.error})`;
         }
       }
 
-      const permits = await fetchArchHubPermits(sigunguCd, bjdongCd, env.API_KEY);
+      const archRes = await fetchArchHubPermits(sigunguCd, bjdongCd, env.API_KEY, candidateBjdongCds);
+      if (!archRes.ok) {
+        return jsonResponse({
+          ok: false,
+          error: archRes.error || "건축HUB API 조회 중 오류가 발생했습니다.",
+          sigunguCd,
+          bjdongCd,
+          regionName,
+          regionSource,
+        }, 502);
+      }
+
+      const permits = archRes.permits;
+      // 법정동코드(bjdongCd)와 대체 법정동 목록 모두 확보하지 못한 상태에서 0건이면 정상 0건이 아닌 조회 실패로 처리
+      if (!bjdongCd && candidateBjdongCds.length === 0 && permits.length === 0) {
+        return jsonResponse({
+          ok: false,
+          error: "법정동코드(bjdongCd)를 확인하지 못해 건축HUB 조회를 완료할 수 없습니다.",
+          sigunguCd,
+          bjdongCd,
+          regionName,
+          regionSource,
+        }, 502);
+      }
+
       const nowLabel = new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
       const sites = [];
+      const unresolvedPermits = [];
 
-      const limitedPermits = permits.slice(0, 30);
+      const limitedPermits = permits.slice(0, 40);
       for (let i = 0; i < limitedPermits.length; i++) {
         const item = limitedPermits[i];
         const platPlc = (item.platPlc || "").trim();
         if (!platPlc) continue;
-
-        const geo = await geocodeAddressSafe(platPlc, env, domain);
-        if (!geo) continue;
-
-        const centerDist = haversineMeters(lat, lon, geo.lat, geo.lon);
-        if (centerDist > radiusM + 100) continue;
-        const estBoundaryDist = Math.max(0, Number((centerDist - 55).toFixed(1)));
-        if (estBoundaryDist > radiusM) continue;
 
         const rawRealStcns = cleanDate8(item.realStcnsDay);
         const rawStcns = cleanDate8(item.stcnsDay);
@@ -772,9 +1037,8 @@ export default {
         const floors = `지상 ${grnd}층` + (ugrnd > 0 ? ` / 지하 ${ugrnd}층` : "");
         const bldNm = (item.bldNm || "").trim() || `${platPlc} 건축공사`;
         const archGb = (item.archGbCdNm || "신축공사").trim();
-        const judge = judgeSafetyAssessment(estBoundaryDist, heightM, excavationM, archGb, bldNm);
 
-        sites.push({
+        const baseSite = {
           id: `live-site-${i + 1}`,
           name: bldNm,
           address: platPlc,
@@ -789,15 +1053,33 @@ export default {
           siteManager: (item.siteMngrNm || "").trim() || "현장대리인 확인 필요",
           contact: (item.telNo || "").trim() || "관할 지자체·시공사 확인 필요",
           period: `${stcnsDate || pmsDate || "착공예정"} ~ 준공예정`,
-          distanceM: estBoundaryDist,
           heightM,
           floors,
           excavationM,
+          detectedAt: nowLabel,
+        };
+
+        const geo = await geocodeAddressSafe(platPlc, env, domain, geoCtx);
+        if (!geo) {
+          // Worker 지오코딩 실패 시 브라우저 브이월드 getCoord JSONP로 좌표를 보강할 수 있도록 원본 메타데이터 전달
+          unresolvedPermits.push(baseSite);
+          continue;
+        }
+
+        const centerDist = haversineMeters(lat, lon, geo.lat, geo.lon);
+        if (centerDist > radiusM + 100) continue;
+        const estBoundaryDist = Math.max(0, Number((centerDist - 55).toFixed(1)));
+        if (estBoundaryDist > radiusM) continue;
+
+        const judge = judgeSafetyAssessment(estBoundaryDist, heightM, excavationM, archGb, bldNm);
+
+        sites.push({
+          ...baseSite,
+          distanceM: estBoundaryDist,
           lat: Number(geo.lat.toFixed(6)),
           lon: Number(geo.lon.toFixed(6)),
           boundaryLatLng: makeParcelPolygon(geo.lat, geo.lon),
           closestLine: [[lat, lon], [geo.lat, geo.lon]],
-          detectedAt: nowLabel,
           channel: judge.isTarget ? "실시간 조회 (평가 대상)" : "실시간 조회 (100m 이내 참고)",
           read: false,
         });
@@ -816,6 +1098,7 @@ export default {
         totalPermitsChecked: limitedPermits.length,
         count: sites.length,
         sites,
+        unresolvedPermits,
       });
     } catch (err) {
       return jsonResponse({ ok: false, error: err.message || "중계 서버 조회 오류" }, 500);
