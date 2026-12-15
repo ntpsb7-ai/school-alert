@@ -193,7 +193,7 @@ function judgeSafetyAssessment(distanceM, heightM = 0, excavationM = 0, workType
       return { isTarget: true, reason: `4m~50m 구간 (굴착영향거리 ${excLimit}m 미만)` };
     }
   }
-  return { isTarget: false, reason: "50m 초과 100m 이내 주변 공사 참고용 알림" };
+  return { isTarget: false, reason: "50m 초과 200m 이내 주변 공사 참고용 알림" };
 }
 
 /**
@@ -940,7 +940,7 @@ export default {
     const address = (searchParams.get("address") || "").trim();
     const sggCodeParam = (searchParams.get("sggCode") || "").trim();
     const clientVWorld = searchParams.get("clientVWorld") === "1";
-    const radiusM = Math.min(200, Math.max(50, parseFloat(searchParams.get("radiusM") || "100")));
+    const radiusM = Math.min(300, Math.max(50, parseFloat(searchParams.get("radiusM") || "200")));
     let sigunguCd = (searchParams.get("sigunguCd") || "").replace(/[^0-9]/g, "").slice(0, 5);
     let bjdongCd = (searchParams.get("bjdongCd") || "").replace(/[^0-9]/g, "").slice(0, 5);
 
@@ -1080,7 +1080,7 @@ export default {
           lon: Number(geo.lon.toFixed(6)),
           boundaryLatLng: makeParcelPolygon(geo.lat, geo.lon),
           closestLine: [[lat, lon], [geo.lat, geo.lon]],
-          channel: judge.isTarget ? "실시간 조회 (평가 대상)" : "실시간 조회 (100m 이내 참고)",
+          channel: judge.isTarget ? "실시간 조회 (평가 대상)" : "실시간 조회 (200m 이내 참고)",
           read: false,
         });
       }

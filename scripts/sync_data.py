@@ -116,7 +116,7 @@ def judge_safety_assessment(
       * 터널 공사 / 발파공사: 평가 대상
       * 건축물 해체공사(해체 허가): 평가 대상 / (해체 신고): 영향거리 산정
       * 이격거리 < 최고높이 또는 이격거리 < (1.5 × 굴착깊이 + 4.0m): 평가 대상
-    - 50m 초과 ~ 100m 이내: 주변 공사 참고용 알림
+    - 50m 초과 ~ 200m 이내: 주변 공사 참고용 알림
     """
     blob = f"{work_type} {name}".replace(" ", "")
     if distance_m <= 4.0:
@@ -149,7 +149,7 @@ def judge_safety_assessment(
                 "level": "advisory",
                 "reason": "해체 신고 공사 — 영향거리(최고높이·굴착) 미해당 (참고용 알림)",
             }
-    return {"is_target": False, "level": "advisory", "reason": "법적 비대상 (100m 이내 주변 공사 참고용 알림)"}
+    return {"is_target": False, "level": "advisory", "reason": "법적 비대상 (200m 이내 주변 공사 참고용 알림)"}
 
 
 def check_koies_updates() -> dict:
@@ -588,7 +588,7 @@ def build_sites_from_archhub(
     """건축HUB 인허가 목록을 브이월드 지오코딩·사전필터·지적도 매칭·거리 계산 후 실제 지도(Leaflet) 포맷으로 변환합니다."""
     school_center = shape(school_geojson).centroid
     school_lon, school_lat = school_center.x, school_center.y
-    prefilter_m = max(250.0, max_distance_m + 150.0)
+    prefilter_m = max(350.0, max_distance_m + 150.0)
 
     sites: list[dict[str, Any]] = []
     for idx, item in enumerate(permits, start=1):
@@ -660,7 +660,7 @@ def build_sites_from_archhub(
                 "boundaryLatLng": to_wgs84_latlng_polygon(site_geojson),
                 "closestLine": compute_closest_line_latlng(school_geojson, site_geojson),
                 "detectedAt": now_short,
-                "channel": "사이트 자동 알림함 (평가 대상)" if judgment["is_target"] else "사이트 자동 알림함 (100m 이내 참고)",
+                "channel": "사이트 자동 알림함 (평가 대상)" if judgment["is_target"] else "사이트 자동 알림함 (200m 이내 참고)",
                 "read": False,
                 "_judgment": judgment,
             }
@@ -818,10 +818,10 @@ def build_sites_from_road_occupancy(
     max_distance_m: float,
     now_short: str,
 ) -> list[dict[str, Any]]:
-    """도로점용·굴착 허가 건의 좌표를 브이월드로 조회해 학교 경계 100m 이내 건을 '도로굴착' 포맷으로 변환합니다."""
+    """도로점용·굴착 허가 건의 좌표를 브이월드로 조회해 학교 경계 200m 이내 건을 '도로굴착' 포맷으로 변환합니다."""
     school_center = shape(school_geojson).centroid
     school_lon, school_lat = school_center.x, school_center.y
-    prefilter_m = max(250.0, max_distance_m + 150.0)
+    prefilter_m = max(350.0, max_distance_m + 150.0)
 
     sites: list[dict[str, Any]] = []
     for idx, item in enumerate(permits, start=1):
@@ -1191,7 +1191,7 @@ def main() -> None:
     parser.add_argument("--sample", action="store_true", help="schools_config.json의 첫 번째 샘플 학교 1곳만 실행")
     parser.add_argument("--dry-run", action="store_true", help="data.json 덮어쓰기 없이 콘솔 출력만 수행")
     parser.add_argument("--mock", action="store_true", help="API 키 없이 오프라인 모의 데이터로 거리계산·PDF 생성 테스트")
-    parser.add_argument("--max-distance", type=float, default=100.0, help="감지 반경 최대 거리(m), 기본 100m")
+    parser.add_argument("--max-distance", type=float, default=200.0, help="감지 반경 최대 거리(m), 기본 200m")
     args = parser.parse_args()
 
     load_dotenv_file()
@@ -1320,7 +1320,7 @@ def main() -> None:
                 now_short=now_short,
             )
 
-            # 건설CALS 도로점용허가내용 목록 API 조회 및 100m 이내 '도로굴착' 병합 (CALS_API_KEY 없을 시 건너뜀)
+            # 건설CALS 도로점용허가내용 목록 API 조회 및 200m 이내 '도로굴착' 병합 (CALS_API_KEY 없을 시 건너뜀)
             if cals_api_key:
                 region_tokens = [tok for tok in (school_addr.split()[:2]) if tok] or ["화성"]
                 road_keywords = list(dict.fromkeys([t.replace("경기도", "경기").replace("화성시", "화성") for t in region_tokens] + ["화성"]))
