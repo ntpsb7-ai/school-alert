@@ -543,6 +543,10 @@
               <button type="button" data-site-filter="started" class="site-filter-btn px-3 py-1.5 rounded-full text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition">착공신고 완료만 보기</button>
               <button type="button" data-site-filter="permit" class="site-filter-btn px-3 py-1.5 rounded-full text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-orange-50 hover:text-orange-800 transition">건축허가(착공 예정)만 보기</button>
             </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              ※ 30세대 이상 아파트(주택건설사업승인)는 자동 조회에서 제외될 수 있으므로
+              <button type="button" onclick="switchTab('manual')" class="underline font-semibold text-slate-600 hover:text-[#2563EB] transition cursor-pointer">수동 등록 권장</button>
+            </p>
             <!-- 실시간 조회 오류 안내 배너 (정상 0건과 명확히 구분) -->
             <div id="live-fetch-error-banner" class="hidden rounded-2xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-900 flex items-start gap-2">
               <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
@@ -565,6 +569,10 @@
                 지도 좌표 변환에 실패한 인근 건축인허가입니다. 주소가 학교 주변인지 확인한 뒤 <strong>수동 측정 등록</strong>으로 직접 판별하세요.
               </p>
               <div id="unresolved-permits-list" class="mt-2 space-y-2 max-h-52 overflow-y-auto custom-thin-scroll pr-0.5"></div>
+              <p class="mt-2 pt-2 border-t border-amber-200/80 text-xs text-slate-500 leading-relaxed">
+                ※ 30세대 이상 아파트(주택건설사업승인)는 자동 조회에서 제외될 수 있으므로
+                <button type="button" onclick="switchTab('manual')" class="underline font-semibold text-slate-600 hover:text-[#2563EB] transition cursor-pointer">수동 등록 권장</button>
+              </p>
             </details>
           </div>
 
