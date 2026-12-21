@@ -1304,6 +1304,10 @@
     let leafletMap = null;
     let streetLayer = null;
     let satelliteLayer = null;
+    let hybridLabelLayer = null;
+    let osmFallbackLayer = null;
+    let esriFallbackLayer = null;
+    let vworldTilesUpgraded = false;
     let cadastralLayer = null;
     let cadastralActive = false;
     let overlayGroup = null;
@@ -1901,6 +1905,87 @@
       }
     }
 
+    function attachVWorldTileFallback(layer, fallbackLayer, isSatellite = false) {
+      let errorCount = 0;
+      let loadedAny = false;
+      layer.on("tileload", () => {
+        loadedAny = true;
+      });
+      layer.on("tileerror", () => {
+        errorCount++;
+        if (!loadedAny && errorCount >= 4 && leafletMap) {
+          if (isSatellite) {
+            if (leafletMap.hasLayer(layer)) leafletMap.removeLayer(layer);
+            if (hybridLabelLayer && leafletMap.hasLayer(hybridLabelLayer)) {
+              leafletMap.removeLayer(hybridLabelLayer);
+            }
+            satelliteLayer = fallbackLayer;
+            hybridLabelLayer = null;
+            if (currentMapType === "satellite" && !leafletMap.hasLayer(fallbackLayer)) {
+              fallbackLayer.addTo(leafletMap);
+            }
+          } else {
+            if (leafletMap.hasLayer(layer)) leafletMap.removeLayer(layer);
+            streetLayer = fallbackLayer;
+            if (currentMapType === "street" && !leafletMap.hasLayer(fallbackLayer)) {
+              fallbackLayer.addTo(leafletMap);
+            }
+          }
+        }
+      });
+    }
+
+    async function upgradeBaseLayersToVWorld() {
+      if (vworldTilesUpgraded || !leafletMap || !window.L) return;
+      const key = await ensureVWorldKey();
+      if (!key || vworldTilesUpgraded || !leafletMap) return;
+      vworldTilesUpgraded = true;
+
+      const vworldBase = L.tileLayer(`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(key)}/Base/{z}/{y}/{x}.png`, {
+        minZoom: 6,
+        maxZoom: 19,
+        maxNativeZoom: 19,
+        attribution: "© 국토교통부 V-World"
+      });
+      const vworldSat = L.tileLayer(`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(key)}/Satellite/{z}/{y}/{x}.jpeg`, {
+        minZoom: 6,
+        maxZoom: 19,
+        maxNativeZoom: 19,
+        attribution: "© 국토교통부 V-World 위성"
+      });
+      const vworldHybrid = L.tileLayer(`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(key)}/Hybrid/{z}/{y}/{x}.png`, {
+        minZoom: 6,
+        maxZoom: 19,
+        maxNativeZoom: 19,
+        zIndex: 15,
+        attribution: "© 국토교통부 V-World"
+      });
+
+      attachVWorldTileFallback(vworldBase, osmFallbackLayer, false);
+      attachVWorldTileFallback(vworldSat, esriFallbackLayer, true);
+
+      const prevStreet = streetLayer;
+      const prevSat = satelliteLayer;
+      streetLayer = vworldBase;
+      satelliteLayer = vworldSat;
+      hybridLabelLayer = vworldHybrid;
+
+      if (currentMapType === "satellite") {
+        if (prevSat && leafletMap.hasLayer(prevSat)) leafletMap.removeLayer(prevSat);
+        if (prevStreet && leafletMap.hasLayer(prevStreet)) leafletMap.removeLayer(prevStreet);
+        satelliteLayer.addTo(leafletMap);
+        hybridLabelLayer.addTo(leafletMap);
+      } else {
+        if (prevStreet && leafletMap.hasLayer(prevStreet)) leafletMap.removeLayer(prevStreet);
+        if (prevSat && leafletMap.hasLayer(prevSat)) leafletMap.removeLayer(prevSat);
+        if (hybridLabelLayer && leafletMap.hasLayer(hybridLabelLayer)) leafletMap.removeLayer(hybridLabelLayer);
+        streetLayer.addTo(leafletMap);
+      }
+      if (cadastralActive && cadastralLayer && leafletMap.hasLayer(cadastralLayer)) {
+        cadastralLayer.bringToFront();
+      }
+    }
+
     function initLeafletMap() {
       if (leafletMap || !window.L) return;
       const school = getCurrentSchool();
@@ -1914,33 +1999,47 @@
         touchZoom: true
       });
 
-      streetLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      osmFallbackLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: "© OpenStreetMap"
       });
-      satelliteLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      esriFallbackLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 19,
         attribution: "© Esri World Imagery"
       });
 
+      streetLayer = osmFallbackLayer;
+      satelliteLayer = esriFallbackLayer;
+      hybridLabelLayer = null;
+
       streetLayer.addTo(leafletMap);
       overlayGroup = L.layerGroup().addTo(leafletMap);
       updateCadastralButtonUI();
+
+      // Cloudflare Worker에 등록된 VWORLD_API_KEY로 V-World WMTS(Base/Satellite/Hybrid) 우선 전환
+      upgradeBaseLayersToVWorld();
     }
 
     function setMapBaseLayer(type) {
       if (!leafletMap) return;
       currentMapType = type;
+      const activeCls = "px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#4F46E5] text-white transition";
+      const inactiveCls = "px-3 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 transition";
       if (type === "satellite") {
-        if (leafletMap.hasLayer(streetLayer)) leafletMap.removeLayer(streetLayer);
-        if (!leafletMap.hasLayer(satelliteLayer)) satelliteLayer.addTo(leafletMap);
-        document.getElementById("btn-map-satellite").className = "px-3.5 py-1.5 rounded-full bg-[#0F2544] text-white transition";
-        document.getElementById("btn-map-street").className = "px-3.5 py-1.5 rounded-full text-slate-700 hover:bg-slate-100 transition";
+        if (streetLayer && leafletMap.hasLayer(streetLayer)) leafletMap.removeLayer(streetLayer);
+        if (satelliteLayer && !leafletMap.hasLayer(satelliteLayer)) satelliteLayer.addTo(leafletMap);
+        if (hybridLabelLayer && !leafletMap.hasLayer(hybridLabelLayer)) hybridLabelLayer.addTo(leafletMap);
+        document.getElementById("btn-map-satellite").className = activeCls;
+        document.getElementById("btn-map-street").className = inactiveCls;
       } else {
-        if (leafletMap.hasLayer(satelliteLayer)) leafletMap.removeLayer(satelliteLayer);
-        if (!leafletMap.hasLayer(streetLayer)) streetLayer.addTo(leafletMap);
-        document.getElementById("btn-map-street").className = "px-3.5 py-1.5 rounded-full bg-[#0F2544] text-white transition";
-        document.getElementById("btn-map-satellite").className = "px-3.5 py-1.5 rounded-full text-slate-700 hover:bg-slate-100 transition";
+        if (satelliteLayer && leafletMap.hasLayer(satelliteLayer)) leafletMap.removeLayer(satelliteLayer);
+        if (hybridLabelLayer && leafletMap.hasLayer(hybridLabelLayer)) leafletMap.removeLayer(hybridLabelLayer);
+        if (streetLayer && !leafletMap.hasLayer(streetLayer)) streetLayer.addTo(leafletMap);
+        document.getElementById("btn-map-street").className = activeCls;
+        document.getElementById("btn-map-satellite").className = inactiveCls;
+      }
+      if (cadastralActive && cadastralLayer && leafletMap.hasLayer(cadastralLayer)) {
+        cadastralLayer.bringToFront();
       }
     }
 
