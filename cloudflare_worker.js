@@ -815,25 +815,88 @@ async function fetchArchHubPage(sigunguCd, bjdongCd, apiKey, pageNo = 1, numOfRo
   }
 }
 
+// 2024~2026년 행정구역 개편(신설 일반구·분구) 신·구 시군구코드 양방향 병합 매핑
+const MERGED_SIGUNGU_MAP = {
+  // 경기도 화성시 (2026.2.1. 4개 일반구 신설 ↔ 구 통합코드 41590)
+  "41591": ["41590"],
+  "41593": ["41590"],
+  "41595": ["41590"],
+  "41597": ["41590"],
+  "41590": ["41591", "41593", "41595", "41597"],
+  // 경기도 부천시 (2024.1.1. 3개 일반구 재설치 ↔ 구 통합코드 41190)
+  "41192": ["41190"],
+  "41194": ["41190"],
+  "41196": ["41190"],
+  "41190": ["41192", "41194", "41196"],
+  // 인천광역시 (2026.7.1. 행정체제 개편 신설구 ↔ 구 중구·동구·서구)
+  "28125": ["28110", "28140"], // 제물포구 ↔ 중구/동구
+  "28155": ["28110"],          // 영종구 ↔ 중구
+  "28110": ["28125", "28155"], // 중구 ↔ 제물포구/영종구
+  "28140": ["28125"],          // 동구 ↔ 제물포구
+  "28275": ["28260"],          // 서해구 ↔ 서구
+  "28290": ["28260"],          // 검단구 ↔ 서구
+  "28260": ["28275", "28290"], // 서구 ↔ 서해구/검단구
+};
+
+function getExpandedSigunguCodes(sigunguCd) {
+  const code = String(sigunguCd || "").replace(/[^0-9]/g, "").slice(0, 5);
+  if (code.length !== 5) return [];
+  const companions = MERGED_SIGUNGU_MAP[code] || [];
+  return Array.from(new Set([code, ...companions]));
+}
+
+function extractDongNameFromText(text) {
+  const raw = String(text || "").trim();
+  if (!raw) return "";
+  // 괄호 안 법정동 우선 (예: "(남양읍, ...)", "(동탄동)")
+  const parenMatch = raw.match(/\(([가-힣0-9]{1,8}(?:읍|면|동|가))(?:\s|,|\))/);
+  if (parenMatch) return parenMatch[1];
+  // 공백 구분 토큰에서 읍·면·동 추출 (학교명·도로명 제외)
+  const tokens = raw.replace(/[(),]/g, " ").split(/\s+/);
+  for (const tok of tokens) {
+    if (/(?:초등학교|중학교|고등학교|학교|유치원|로|길|번길)$/.test(tok)) continue;
+    if (/^[가-힣0-9]{1,8}(?:읍|면|동)$/.test(tok) && !/(?:시|군|구)$/.test(tok)) {
+      return tok;
+    }
+  }
+  return "";
+}
+
+function getPermitRefDate(item) {
+  return (
+    cleanDate8(item.realStcnsDay) ||
+    cleanDate8(item.stcnsDay) ||
+    cleanDate8(item.archPmsDay) ||
+    cleanDate8(item.pmsDay) ||
+    cleanDate8(item.stcnsSchedDay) ||
+    ""
+  );
+}
+
 function filterActivePermits(items) {
   const cutoffYear = new Date().getFullYear() - 3;
-  const seen = new Set();
+  const seenPk = new Set();
+  const seenContent = new Set();
   const active = [];
   for (const item of items) {
     if (cleanDate8(item.useAprDay)) continue;
-    const refDate =
-      cleanDate8(item.realStcnsDay) ||
-      cleanDate8(item.stcnsDay) ||
-      cleanDate8(item.archPmsDay) ||
-      cleanDate8(item.pmsDay) ||
-      cleanDate8(item.stcnsSchedDay);
+    const refDate = getPermitRefDate(item);
     if (!refDate) continue;
     if (parseInt(refDate.slice(0, 4), 10) < cutoffYear) continue;
-    const dedupKey = item.mgmPmsrgstPk || `${(item.platPlc || "").trim()}|${(item.bldNm || "").trim()}|${refDate}`;
-    if (seen.has(dedupKey)) continue;
-    seen.add(dedupKey);
+
+    const pk = String(item.mgmPmsrgstPk || "").trim();
+    const normAddr = String(item.platPlc || "").replace(/\s+/g, " ").trim();
+    const normName = String(item.bldNm || "").replace(/\s+/g, " ").trim();
+    const contentKey = `${normAddr}|${normName}|${refDate}`;
+
+    if (pk && seenPk.has(pk)) continue;
+    if (seenContent.has(contentKey)) continue;
+    if (pk) seenPk.add(pk);
+    seenContent.add(contentKey);
     active.push(item);
   }
+  // 최신 인허가/착공 순 정렬
+  active.sort((a, b) => getPermitRefDate(b).localeCompare(getPermitRefDate(a)));
   return active;
 }
 
@@ -908,6 +971,107 @@ async function fetchArchHubPermits(sigunguCd, bjdongCd, apiKey, candidateBjdongC
   return { ok: true, permits: filterActivePermits(combined), error: null };
 }
 
+/**
+ * 신설 행정구(화성·부천·인천) 신·구 시군구코드를 함께 조회·병합하고
+ * 요청 주소의 읍·면·동명과 일치하는 인허가를 우선 정렬·필터링합니다.
+ */
+async function fetchArchHubPermitsWithMerging(
+  sigunguCd,
+  bjdongCd,
+  apiKey,
+  candidateBjdongCds = [],
+  targetDongName = "",
+  deadlineMs = 0
+) {
+  const expandedCodes = getExpandedSigunguCodes(sigunguCd);
+  if (expandedCodes.length <= 1) {
+    const single = await fetchArchHubPermits(sigunguCd, bjdongCd, apiKey, candidateBjdongCds);
+    return {
+      ...single,
+      queriedSigunguCds: expandedCodes,
+      targetDongName,
+    };
+  }
+
+  const combined = [];
+  let hadSuccess = false;
+  let lastError = "";
+
+  // 1) 주 코드 조회
+  const primaryRes = await fetchArchHubPermits(sigunguCd, bjdongCd, apiKey, candidateBjdongCds);
+  if (primaryRes.ok) {
+    hadSuccess = true;
+    combined.push(...primaryRes.permits);
+  } else if (primaryRes.error) {
+    lastError = primaryRes.error;
+  }
+
+  // 2) 신·구 대응 코드 병렬/순차 보강 조회 (20초 전체 타임아웃 여유 확보)
+  const companions = expandedCodes.slice(1);
+  if (!deadlineMs || Date.now() < deadlineMs) {
+    const compResults = await Promise.all(
+      companions.map(async (compCd) => {
+        if (bjdongCd) {
+          const byDong = await fetchArchHubPermitsForRegion(compCd, bjdongCd, apiKey, 3);
+          if (byDong.ok && byDong.permits.length > 0) return byDong;
+          // 신·구 개편으로 법정동코드가 달라졌거나 0건이면 시군구 최신 2페이지만 경량 보강
+          if (!deadlineMs || Date.now() < deadlineMs - 1500) {
+            const bySgg = await fetchArchHubPermitsForRegion(compCd, "", apiKey, 2);
+            if (bySgg.ok) return bySgg;
+          }
+          return byDong;
+        }
+        return await fetchArchHubPermitsForRegion(compCd, "", apiKey, 2);
+      })
+    );
+
+    for (const r of compResults) {
+      if (r.ok) {
+        hadSuccess = true;
+        combined.push(...r.permits);
+      } else if (r.error) {
+        lastError = r.error;
+      }
+    }
+  }
+
+  if (!hadSuccess) {
+    return {
+      ok: false,
+      permits: [],
+      error: lastError || "건축HUB API 조회에 실패했습니다.",
+      queriedSigunguCds: expandedCodes,
+      targetDongName,
+    };
+  }
+
+  let merged = filterActivePermits(combined);
+
+  // 3) 요청 주소의 읍·면·동명(예: 남양읍)과 일치하는 항목 우선 정렬·필터링
+  if (targetDongName) {
+    const matched = [];
+    const others = [];
+    for (const item of merged) {
+      const plc = String(item.platPlc || "");
+      if (plc.includes(targetDongName)) {
+        matched.push(item);
+      } else {
+        others.push(item);
+      }
+    }
+    // 같은 읍·면·동 인허가를 최우선으로 배치 (타 읍·면·동 혼입 방지)
+    merged = matched.length > 0 ? [...matched, ...others] : merged;
+  }
+
+  return {
+    ok: true,
+    permits: merged,
+    error: null,
+    queriedSigunguCds: expandedCodes,
+    targetDongName,
+  };
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -953,6 +1117,7 @@ export default {
     }
 
     try {
+      const reqStartMs = Date.now();
       let regionName = "";
       let regionSource = "param";
       let candidateBjdongCds = [];
@@ -985,13 +1150,22 @@ export default {
         }
       }
 
-      const archRes = await fetchArchHubPermits(sigunguCd, bjdongCd, env.API_KEY, candidateBjdongCds);
+      const targetDongName = extractDongNameFromText(address) || extractDongNameFromText(regionName);
+      const archRes = await fetchArchHubPermitsWithMerging(
+        sigunguCd,
+        bjdongCd,
+        env.API_KEY,
+        candidateBjdongCds,
+        targetDongName,
+        reqStartMs + 11000
+      );
       if (!archRes.ok) {
         return jsonResponse({
           ok: false,
           error: archRes.error || "건축HUB API 조회 중 오류가 발생했습니다.",
           sigunguCd,
           bjdongCd,
+          queriedSigunguCds: archRes.queriedSigunguCds || [sigunguCd],
           regionName,
           regionSource,
         }, 502);
@@ -1041,8 +1215,11 @@ export default {
 
         const baseSite = {
           id: `live-site-${i + 1}`,
+          pmsNo: String(item.mgmPmsrgstPk || "").trim(),
           name: bldNm,
           address: platPlc,
+          sigunguCd: String(item.sigunguCd || "").trim(),
+          bjdongCd: String(item.bjdongCd || "").trim(),
           type: archGb,
           status,
           hasStarted,
@@ -1093,6 +1270,8 @@ export default {
         schoolName,
         sigunguCd,
         bjdongCd,
+        queriedSigunguCds: archRes.queriedSigunguCds || [sigunguCd],
+        targetDongName: archRes.targetDongName || "",
         regionName,
         regionSource,
         radiusM,

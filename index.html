@@ -552,6 +552,20 @@
               </div>
             </div>
             <div id="site-list-container" class="space-y-2 max-h-56 overflow-y-auto custom-thin-scroll pr-1"></div>
+            <!-- 위치 미확인 인허가 접이식 영역 -->
+            <details id="unresolved-permits-panel" class="hidden rounded-2xl border border-amber-300/90 bg-amber-50/90 px-3 py-2.5 text-sm">
+              <summary class="cursor-pointer font-bold text-amber-950 flex items-center justify-between gap-2 select-none">
+                <span class="inline-flex items-center gap-1.5">
+                  <i data-lucide="map-pin-off" class="w-4 h-4 text-amber-700 shrink-0"></i>
+                  <span id="unresolved-permits-title">위치 확인 필요한 인근 허가 0건</span>
+                </span>
+                <span class="text-xs font-semibold text-amber-700">펼치기/접기</span>
+              </summary>
+              <p class="text-xs text-amber-900/90 mt-1.5 leading-relaxed">
+                지도 좌표 변환에 실패한 인근 건축인허가입니다. 주소가 학교 주변인지 확인한 뒤 <strong>수동 측정 등록</strong>으로 직접 판별하세요.
+              </p>
+              <div id="unresolved-permits-list" class="mt-2 space-y-2 max-h-52 overflow-y-auto custom-thin-scroll pr-0.5"></div>
+            </details>
           </div>
 
           <!-- 선택 공사 상세 정보 -->
@@ -694,6 +708,11 @@
                     <option value="도로굴착">도로굴착</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label for="manual-address" class="block text-sm font-semibold text-slate-700 mb-1">현장 주소 (선택 · 참고용)</label>
+                <input id="manual-address" type="text" placeholder="예: 경기도 화성시 남양읍 남양리 000-0" class="w-full text-base border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
 
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1578,14 +1597,15 @@
 
     async function enrichUnresolvedPermitsWithVWorldJSONP(unresolvedPermits, schoolLat, schoolLon, radiusM) {
       if (!Array.isArray(unresolvedPermits) || unresolvedPermits.length === 0) {
-        return { sites: [], geocodedCount: 0 };
+        return { sites: [], geocodedCount: 0, remainingUnresolved: [] };
       }
       const key = await ensureVWorldKey();
       if (!key) {
-        return { sites: [], geocodedCount: 0 };
+        return { sites: [], geocodedCount: 0, remainingUnresolved: [...unresolvedPermits] };
       }
 
       const enriched = [];
+      const remainingUnresolved = [];
       let geocodedCount = 0;
       const batchSize = 6;
       for (let i = 0; i < unresolvedPermits.length; i += batchSize) {
@@ -1594,7 +1614,10 @@
         for (let j = 0; j < chunk.length; j++) {
           const item = chunk[j];
           const geo = geos[j];
-          if (!geo) continue;
+          if (!geo) {
+            remainingUnresolved.push(item);
+            continue;
+          }
           geocodedCount++;
 
           const centerDist = haversineMetersClient(schoolLat, schoolLon, geo.lat, geo.lon);
@@ -1618,7 +1641,7 @@
           enriched.push(candidateSite);
         }
       }
-      return { sites: enriched, geocodedCount };
+      return { sites: enriched, geocodedCount, remainingUnresolved };
     }
 
     async function fetchLiveSitesForSchool(school, showFeedback = false) {
@@ -1626,6 +1649,9 @@
       const [lat, lon] = getSchoolLatLng(school);
       const radiusM = 200;
       const prevSites = Array.isArray(school.sites) ? school.sites : [];
+
+      school._isLiveFetching = true;
+      renderSchoolSelect();
 
       const btn = document.getElementById("btn-live-proxy-fetch");
       if (btn) {
@@ -1697,16 +1723,13 @@
         }
 
         let liveSites = [...data.sites];
+        let remainingUnresolved = [];
 
         // 2) Worker에서 지오코딩 실패한 공사 주소는 브라우저 브이월드 getCoord JSONP로 좌표 보강
         const unresolved = Array.isArray(data.unresolvedPermits) ? data.unresolvedPermits : [];
         if (unresolved.length > 0) {
           const geoRes = await enrichUnresolvedPermitsWithVWorldJSONP(unresolved, lat, lon, radiusM);
-          // 미지오코딩 건이 있는데 브라우저에서도 단 1건도 좌표 변환하지 못했고 기존 결과도 0건이면 정상 0건이 아닌 조회 오류로 처리
-          if (liveSites.length === 0 && geoRes.geocodedCount === 0) {
-            handleLookupError("공사 현장 주소 좌표 변환 실패");
-            return false;
-          }
+          remainingUnresolved = Array.isArray(geoRes.remainingUnresolved) ? geoRes.remainingUnresolved : [];
           const seenKeys = new Set(liveSites.map((s) => `${s.address || ""}|${s.name || ""}`));
           for (const s of geoRes.sites) {
             const k = `${s.address || ""}|${s.name || ""}`;
@@ -1717,6 +1740,7 @@
           }
         }
 
+        school._unresolvedPermits = remainingUnresolved;
         liveSites.sort((a, b) => (Number(a.distanceM) || 0) - (Number(b.distanceM) || 0));
 
         // 3) data.json 기존 데이터 보호: 기존 저장된 공사 목록이 있는데 실시간 조회 결과가 0건이면 0건으로 덮어쓰지 않고 유지
@@ -1737,8 +1761,13 @@
         const filtered = getFilteredSites(school);
         selectedSiteId = filtered[0]?.id || school.sites[0]?.id || null;
         renderAll(false);
-        if (showFeedback || liveSites.length > 0) {
-          showToast(`'${school.name}' 실시간 조회 완료: 주변 공사 ${liveSites.length}건 감지`, "success");
+        if (showFeedback || liveSites.length > 0 || remainingUnresolved.length > 0) {
+          if (liveSites.length === 0 && remainingUnresolved.length > 0) {
+            showToast(`'${school.name}' 위치 확인 필요한 인근 허가 ${remainingUnresolved.length}건이 있습니다.`, "warning");
+          } else {
+            const unresNote = remainingUnresolved.length > 0 ? ` (위치 미확인 ${remainingUnresolved.length}건)` : "";
+            showToast(`'${school.name}' 실시간 조회 완료: 주변 공사 ${liveSites.length}건 감지${unresNote}`, "success");
+          }
         }
         return true;
       } catch (err) {
@@ -1746,10 +1775,12 @@
         handleLookupError(err && err.name === "AbortError" ? "응답 시간 초과" : "네트워크 연결 오류");
       } finally {
         if (fetchTimer) clearTimeout(fetchTimer);
+        school._isLiveFetching = false;
         if (btn) {
           btn.disabled = false;
           btn.classList.remove("opacity-60");
         }
+        renderSchoolSelect();
       }
       return false;
     }
@@ -2172,6 +2203,7 @@
     function renderTodayTodoBanner() {
       const school = getCurrentSchool();
       const targets = (school.sites || []).filter(s => evaluateSite(s).isTarget);
+      const unresolvedList = Array.isArray(school._unresolvedPermits) ? school._unresolvedPermits : [];
       const banner = document.getElementById("today-todo-banner");
       const textEl = document.getElementById("today-todo-text");
       const btn = document.getElementById("btn-todo-action");
@@ -2183,6 +2215,11 @@
         textEl.className = "text-sm font-semibold text-rose-950 truncate";
         textEl.textContent = `[${school.name}] 평가 대상 ${targets.length}건 점검 필요 — '${first.name}' (${Number(first.distanceM).toFixed(1)}m)${extra}`;
         btn.classList.remove("hidden");
+      } else if (unresolvedList.length > 0) {
+        banner.className = "flex-1 min-w-0 rounded-xl border px-3 py-1.5 flex items-center justify-between gap-2 bg-amber-50/95 border-amber-300/90";
+        textEl.className = "text-sm font-semibold text-amber-950 truncate";
+        textEl.textContent = `[${school.name}] 위치 확인 필요한 인근 허가 ${unresolvedList.length}건 — 우측 목록에서 주소를 확인하세요`;
+        btn.classList.add("hidden");
       } else {
         banner.className = "flex-1 min-w-0 rounded-xl border px-3 py-1.5 flex items-center justify-between gap-2 bg-emerald-50/95 border-emerald-200/90";
         textEl.className = "text-sm font-semibold text-emerald-900 truncate";
@@ -2208,11 +2245,17 @@
 
       if (displayEl && current) displayEl.textContent = current.name;
       if (roleBadge) {
-        if (isViewingHome) {
+        if (current && current._isLiveFetching) {
+          roleBadge.textContent = "조회 중...";
+          roleBadge.className = "px-2 py-0.5 rounded-full text-sm font-bold bg-blue-100 text-[#2563EB] animate-pulse shrink-0";
+        } else if (isViewingHome) {
           roleBadge.textContent = "근무학교";
           roleBadge.className = "px-2 py-0.5 rounded-full text-sm font-bold bg-[#2563EB] text-white shrink-0";
+        } else if (current && current._liveFetchError) {
+          roleBadge.textContent = "조회 오류";
+          roleBadge.className = "px-2 py-0.5 rounded-full text-sm font-bold bg-rose-100 text-rose-700 shrink-0";
         } else {
-          roleBadge.textContent = "조회 중";
+          roleBadge.textContent = "선택 학교";
           roleBadge.className = "px-2 py-0.5 rounded-full text-sm font-bold bg-slate-200 text-slate-700 shrink-0";
         }
       }
@@ -2343,9 +2386,13 @@
       }
 
       const filtered = getFilteredSites(school);
+      renderUnresolvedPermitsPanel(school);
       if (allSites.length === 0) {
+        const unresolvedCount = Array.isArray(school._unresolvedPermits) ? school._unresolvedPermits.length : 0;
         if (liveErr) {
           container.innerHTML = `<div class="text-center py-6 text-sm font-semibold text-rose-700">오류가 발생했습니다. 잠시 후 다시 이용해 주세요.</div>`;
+        } else if (unresolvedCount > 0) {
+          container.innerHTML = `<div class="text-center py-5 text-sm font-semibold text-amber-800">지도로 확인된 공사는 0건이나, 아래에 위치 확인 필요한 인근 허가 ${unresolvedCount}건이 있습니다.</div>`;
         } else {
           container.innerHTML = `<div class="text-center py-6 text-sm text-slate-500">감지된 주변 공사가 없습니다. 상단의 [실시간 조회]를 누르거나 수동 측정 탭에서 직접 등록할 수 있습니다.</div>`;
         }
@@ -2391,6 +2438,96 @@
       });
     }
 
+    function openManualMeasureWithUnresolved(item) {
+      if (!item) return;
+      const nameEl = document.getElementById("manual-name");
+      const addrEl = document.getElementById("manual-address");
+      const typeEl = document.getElementById("manual-type");
+      const floorsEl = document.getElementById("manual-floors");
+      const heightEl = document.getElementById("manual-height");
+      const excEl = document.getElementById("manual-excavation");
+
+      if (nameEl) nameEl.value = item.name || "인근 건축허가 현장";
+      if (addrEl) addrEl.value = item.address || "";
+      if (typeEl && item.type) {
+        const matchedOpt = Array.from(typeEl.options).find(opt =>
+          opt.value === item.type || String(item.type).includes(opt.value)
+        );
+        if (matchedOpt) typeEl.value = matchedOpt.value;
+      }
+      if (floorsEl) {
+        const m = String(item.floors || "").match(/지상\s*(\d+)\s*층/);
+        if (m) floorsEl.value = m[1];
+      }
+      if (heightEl && Number(item.heightM) > 0) heightEl.value = Number(item.heightM).toFixed(1);
+      if (excEl && Number(item.excavationM) > 0) excEl.value = Number(item.excavationM).toFixed(1);
+
+      updateManualSiteFromInputs();
+      switchTab("manual");
+      showToast(`'${item.name || "인근 허가"}' 정보가 수동 측정 입력칸에 채워졌습니다. 실측 거리를 입력해 판별하세요.`);
+    }
+
+    function renderUnresolvedPermitsPanel(school) {
+      const panel = document.getElementById("unresolved-permits-panel");
+      const titleEl = document.getElementById("unresolved-permits-title");
+      const listEl = document.getElementById("unresolved-permits-list");
+      if (!panel || !titleEl || !listEl) return;
+
+      const unresolved = Array.isArray(school && school._unresolvedPermits) ? school._unresolvedPermits : [];
+      if (unresolved.length === 0) {
+        panel.classList.add("hidden");
+        listEl.innerHTML = "";
+        return;
+      }
+
+      panel.classList.remove("hidden");
+      titleEl.textContent = `위치 확인 필요한 인근 허가 ${unresolved.length}건`;
+      // 지도 확인 공사가 0건이면 바로 펼쳐서 놓치지 않도록 안내
+      if ((school.sites || []).length === 0) {
+        panel.open = true;
+      }
+
+      const escHtml = (str) => String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+      listEl.innerHTML = unresolved.map((item, idx) => {
+        const stBadge = getSiteStatusBadge(item);
+        const dateLabel = item.stcnsDate
+          ? `착공일 ${item.stcnsDate}`
+          : (item.pmsDate ? `허가일 ${item.pmsDate}` : "일자 미확인");
+        return `
+          <div class="rounded-xl border border-amber-200 bg-white/95 p-2.5 space-y-1.5 shadow-xs">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1 mb-1">
+                  <span class="px-2 py-0.5 rounded-full text-xs font-bold ${stBadge.cardCls}">${escHtml(stBadge.label)}</span>
+                  <span class="text-xs font-semibold text-slate-500 tabular-nums">${escHtml(dateLabel)}</span>
+                </div>
+                <div class="text-sm font-bold text-slate-900 break-words">${escHtml(item.name || "건축공사")}</div>
+                <div class="text-xs text-slate-600 break-words mt-0.5">${escHtml(item.address || "주소 미기재")}</div>
+              </div>
+              <button type="button" data-unresolved-idx="${idx}" class="btn-register-unresolved-manual shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 transition">
+                수동 측정 등록
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll(".btn-register-unresolved-manual").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = parseInt(btn.dataset.unresolvedIdx, 10);
+          if (!Number.isNaN(idx) && unresolved[idx]) {
+            openManualMeasureWithUnresolved(unresolved[idx]);
+          }
+        });
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
     function renderSelectedSiteDetail() {
       const site = getSelectedSite();
       const goBtn = document.getElementById("btn-go-checklist");
@@ -2409,17 +2546,30 @@
       if (!site) {
         const curSchool = getCurrentSchool();
         const hasLiveErr = Boolean(curSchool && curSchool._liveFetchError);
+        const unresolvedCnt = Array.isArray(curSchool && curSchool._unresolvedPermits)
+          ? curSchool._unresolvedPermits.length
+          : 0;
         const badgeEl = document.getElementById("detail-badge");
-        badgeEl.textContent = hasLiveErr ? "조회 오류" : "대기 중";
-        badgeEl.className = hasLiveErr
-          ? "inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2 bg-rose-100 text-rose-700"
-          : "inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2 bg-slate-100 text-slate-600";
+        if (hasLiveErr) {
+          badgeEl.textContent = "조회 오류";
+          badgeEl.className = "inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2 bg-rose-100 text-rose-700";
+        } else if (unresolvedCnt > 0) {
+          badgeEl.textContent = "위치 확인 필요";
+          badgeEl.className = "inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2 bg-amber-100 text-amber-800";
+        } else {
+          badgeEl.textContent = "대기 중";
+          badgeEl.className = "inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2 bg-slate-100 text-slate-600";
+        }
         document.getElementById("detail-title").textContent = hasLiveErr
           ? "오류가 발생했습니다. 잠시 후 다시 이용해 주세요."
-          : "감지된 주변 공사가 없습니다";
+          : unresolvedCnt > 0
+            ? `위치 확인 필요한 인근 허가 ${unresolvedCnt}건`
+            : "감지된 주변 공사가 없습니다";
         document.getElementById("detail-address").textContent = hasLiveErr
           ? "실시간 공사 조회에 실패했습니다. 잠시 후 상단의 [실시간 조회]를 다시 눌러 주세요."
-          : "수동 측정 판별 탭에서 직접 현장을 등록할 수 있습니다.";
+          : unresolvedCnt > 0
+            ? "위 '위치 확인 필요한 인근 허가' 목록에서 주소를 확인하고 [수동 측정 등록]을 눌러 판별하세요."
+            : "수동 측정 판별 탭에서 직접 현장을 등록할 수 있습니다.";
         document.getElementById("detail-distance").textContent = "-";
         document.getElementById("detail-height").textContent = "-";
         document.getElementById("detail-type").textContent = "-";
@@ -2431,10 +2581,14 @@
         const reasonBox = document.getElementById("detail-reason-box");
         reasonBox.textContent = hasLiveErr
           ? curSchool._liveFetchError
-          : "현재 선택된 학교 주변 200m 이내에 등록된 공사가 없습니다.";
+          : unresolvedCnt > 0
+            ? `좌표 자동 변환이 되지 않은 인근 인허가 ${unresolvedCnt}건이 있어 안심 상태로 확정할 수 없습니다.`
+            : "현재 선택된 학교 주변 200m 이내에 등록된 공사가 없습니다.";
         reasonBox.className = hasLiveErr
           ? "rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border bg-rose-50 border-rose-200 text-rose-800"
-          : "rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border bg-slate-50 border-slate-200 text-slate-700";
+          : unresolvedCnt > 0
+            ? "rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border bg-amber-50 border-amber-200 text-amber-900"
+            : "rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border bg-slate-50 border-slate-200 text-slate-700";
         setGoBtnState(false);
         return;
       }
@@ -4321,6 +4475,8 @@
 
     function updateManualSiteFromInputs() {
       const name = document.getElementById("manual-name").value.trim() || "수동 측정 현장";
+      const addrInput = document.getElementById("manual-address");
+      const address = addrInput ? addrInput.value.trim() : "";
       const type = document.getElementById("manual-type").value;
       const dist = Math.max(0, parseFloat(document.getElementById("manual-dist").value) || 0);
       const floors = parseInt(document.getElementById("manual-floors").value, 10) || 0;
@@ -4330,6 +4486,7 @@
       lastManualSite = {
         ...lastManualSite,
         name,
+        address: address || lastManualSite.address || "수동 입력 현장",
         type,
         distanceM: dist,
         floors: floors > 0 ? `지상 ${floors}층` : "지하/노면",
@@ -4345,8 +4502,9 @@
       showToast("수동 실측값 기준 평가 대상 판별이 완료되었습니다.");
     });
 
-    ["manual-dist", "manual-height", "manual-excavation", "manual-floors", "manual-type", "manual-name"].forEach(id => {
-      document.getElementById(id).addEventListener("input", updateManualSiteFromInputs);
+    ["manual-dist", "manual-height", "manual-excavation", "manual-floors", "manual-type", "manual-name", "manual-address"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("input", updateManualSiteFromInputs);
     });
 
     document.getElementById("btn-add-manual-site").addEventListener("click", () => {
