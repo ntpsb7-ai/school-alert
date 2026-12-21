@@ -372,11 +372,6 @@
           <div id="frequent-schools-list" class="space-y-1.5"></div>
         </div>
       </div>
-
-      <!-- 숨김 처리된 기상 특보 수동 토글 버튼 (실수 클릭 방지 · DOM 유지) -->
-      <button id="btn-toggle-weather" type="button" class="hidden" style="display:none;" aria-hidden="true" tabindex="-1">
-        <span>기상: 정상</span>
-      </button>
     </div>
   </aside>
 
@@ -488,7 +483,7 @@
       <div class="inline-flex flex-wrap items-center gap-1 glass-card shadow-lg rounded-2xl border border-white/75 p-1 text-sm font-semibold">
         <button id="btn-map-street" type="button" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#4F46E5] text-white transition">일반 지도</button>
         <button id="btn-map-satellite" type="button" class="px-3 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 transition">위성 지도</button>
-        <button id="btn-map-cadastral" type="button" class="px-3 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 transition" title="현재 지적공부(연속지적도) 연동 준비 중입니다">지적공부</button>
+        <button id="btn-map-cadastral" type="button" class="px-3 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 transition" title="브이월드 연속지적도(필지 경계선) 켜기/끄기">지적공부</button>
       </div>
 
       <div class="inline-flex items-center gap-1 glass-card shadow-lg rounded-2xl border border-white/75 p-1 text-sm font-semibold">
@@ -1084,9 +1079,9 @@
         </button>
       </div>
       <div class="rounded-2xl bg-blue-50 border border-blue-200 p-4 space-y-1.5">
-        <p class="text-base font-bold text-blue-950">현재 지적공부(연속지적도) 연동 준비 중입니다.</p>
+        <p class="text-base font-bold text-blue-950">브이월드 연속지적도 키를 불러오지 못했습니다.</p>
         <p class="text-sm text-blue-900 leading-relaxed">
-          브이월드(V-World) 지적공부 인증키 연동이 완료되면 실제 지도 위에 필지 경계선(연속지적도)이 바로 표시됩니다.
+          잠시 후 다시 시도하거나, 아래 관리자 설정에서 브이월드(V-World) 인증키를 직접 등록하면 실제 지도 위에 필지 경계선(연속지적도)이 바로 표시됩니다.
         </p>
       </div>
       <details class="rounded-2xl border border-slate-200 bg-[#F2F5FA] p-3.5">
@@ -1392,22 +1387,20 @@
       if (!btn) return;
       const hasKey = !!getVWorldKey();
       if (cadastralActive && hasKey) {
-        btn.className = "px-3.5 py-1.5 rounded-full bg-[#2563EB] text-white transition";
+        btn.className = "px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#4F46E5] text-white transition";
         btn.title = "지적공부(연속지적도) 표시 중 — 클릭하면 끕니다";
       } else {
-        btn.className = "px-3.5 py-1.5 rounded-full text-slate-700 hover:bg-slate-100 transition";
-        btn.title = hasKey
-          ? "클릭하면 브이월드 연속지적도(필지 경계선)를 겹쳐 표시합니다"
-          : "현재 지적공부(연속지적도) 연동 준비 중입니다";
+        btn.className = "px-3 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 transition";
+        btn.title = "브이월드 연속지적도(필지 경계선) 켜기/끄기";
       }
     }
 
-    function toggleCadastralLayer() {
+    async function toggleCadastralLayer() {
       if (!leafletMap) return;
-      const key = getVWorldKey();
+      const key = (await ensureVWorldKey()) || getVWorldKey();
       if (!key) {
         document.getElementById("cadastral-info-modal").classList.remove("hidden");
-        showToast("현재 지적공부(연속지적도) 연동 준비 중입니다.");
+        showToast("브이월드 인증키를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", "warning");
         updateCadastralButtonUI();
         return;
       }
@@ -2630,14 +2623,12 @@
     }
 
     function renderWeatherBanner() {
-      const btn = document.getElementById("btn-toggle-weather");
       const banner = document.getElementById("weather-banner");
+      if (!banner) return;
       if (weatherAlertActive) {
-        if (banner) banner.classList.remove("hidden");
-        if (btn) btn.innerHTML = `<i data-lucide="cloud-lightning" class="w-4 h-4 text-rose-600"></i><span class="text-rose-700 font-bold">기상: 특보</span>`;
+        banner.classList.remove("hidden");
       } else {
-        if (banner) banner.classList.add("hidden");
-        if (btn) btn.innerHTML = `<i data-lucide="cloud-sun" class="w-4 h-4 text-sky-600"></i><span>기상: 정상</span>`;
+        banner.classList.add("hidden");
       }
     }
 

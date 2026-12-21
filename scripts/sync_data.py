@@ -10,12 +10,10 @@ import json
 import math
 import os
 import re
-import smtplib
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
-from email.mime.text import MIMEText
 from pathlib import Path
 from typing import Any
 
@@ -1075,21 +1073,6 @@ def upload_pdf_to_gdrive(pdf_path: Path, folder_id: str, service_account_json: s
     except Exception as exc:
         print(f"[WARN] Google Drive 업로드 실패 ({pdf_path.name}): {exc}")
         return None
-
-
-def send_email_alert(subject: str, body: str) -> None:
-    smtp_user = os.getenv("SMTP_USER")
-    smtp_pass = os.getenv("SMTP_PASS")
-    to_email = os.getenv("ALERT_TO_EMAIL")
-    if not (smtp_user and smtp_pass and to_email):
-        return
-    msg = MIMEText(body, _charset="utf-8")
-    msg["Subject"] = subject
-    msg["From"] = smtp_user
-    msg["To"] = to_email
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
-        server.login(smtp_user, smtp_pass)
-        server.sendmail(smtp_user, [to_email], msg.as_string())
 
 
 # ---------------------------------------------------------------------------
