@@ -18,22 +18,35 @@
       color: #0f172a;
       -webkit-font-smoothing: antialiased;
     }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
     .nav-pill-active {
-      background-color: #0F2544;
+      background: linear-gradient(135deg, #2563EB 0%, #4F46E5 100%);
       color: #ffffff;
-      box-shadow: 0 4px 12px rgba(15, 37, 68, 0.18);
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
     }
     .nav-pill-inactive {
       background-color: transparent;
       color: #475569;
     }
     .nav-pill-inactive:hover {
-      background-color: #F2F5FA;
+      background-color: rgba(241, 245, 249, 0.9);
       color: #0f172a;
     }
     .leaflet-container {
       font-family: "Pretendard Variable", Pretendard, sans-serif;
-      z-index: 10;
+      z-index: 1;
+    }
+    .custom-thin-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
     }
     .dist-badge-icon {
       background: #0F2544;
@@ -93,19 +106,19 @@
   <!-- Mobile Backdrop for Slide-Out Sidebar -->
   <div id="sidebar-backdrop" class="fixed inset-0 z-40 hidden bg-slate-900/40 backdrop-blur-xs lg:hidden"></div>
 
-  <!-- Left Fixed Vertical Sidebar (PC/Tablet Landscape) & Slide Drawer (Mobile) -->
-  <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-white border-r border-slate-200/80 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
-    <!-- Top Section: Brand + School Search/Select + Vertical Nav -->
-    <div class="p-5 space-y-6 overflow-y-auto flex-1">
-      <!-- ① Brand Home Button + Active / Home School Display -->
-      <div class="space-y-3">
+  <!-- ① Left-Top Floating Glass Card (PC lg+) & Slide Drawer (Mobile < lg) -->
+  <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-white border-r border-slate-200/80 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 lg:top-4 lg:left-4 lg:bottom-auto lg:z-30 lg:w-[308px] lg:max-h-[calc(100vh-116px)] lg:rounded-2xl lg:glass-card lg:border lg:border-white/75 lg:shadow-xl">
+    <div class="p-4 space-y-3.5 overflow-y-auto custom-thin-scroll flex-1">
+      <!-- Brand Home Button + Active / Home School Display -->
+      <div class="space-y-2.5">
         <div class="flex items-center justify-between gap-2">
-          <button id="btn-brand-home" type="button" class="flex items-center gap-3 cursor-pointer text-left hover:opacity-85 transition focus:outline-none" title="처음 화면으로 이동">
-            <div class="w-11 h-11 rounded-2xl bg-[#2563EB] text-white flex items-center justify-center shadow-sm shrink-0">
-              <i data-lucide="shield-check" class="w-6 h-6"></i>
+          <button id="btn-brand-home" type="button" class="flex items-center gap-2.5 cursor-pointer text-left hover:opacity-85 transition focus:outline-none" title="처음 화면으로 이동">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-white flex items-center justify-center shadow-md shrink-0">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
             </div>
             <div>
-              <h1 class="text-xl font-extrabold text-[#0F2544] tracking-tight leading-tight">학교앞공사알리미</h1>
+              <h1 class="text-lg font-extrabold text-[#0F2544] tracking-tight leading-tight">학교앞공사알리미</h1>
+              <span class="text-sm text-slate-500 font-medium">교육시설 안전성평가</span>
             </div>
           </button>
           <button id="btn-close-mobile-menu" type="button" class="lg:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100" aria-label="메뉴 닫기">
@@ -114,7 +127,7 @@
         </div>
 
         <!-- 로고 바로 아래 현재 조회 학교 / 내 근무학교 상시 표기 -->
-        <div id="sidebar-active-school-card" class="rounded-2xl bg-blue-50/80 border border-blue-200/80 px-3.5 py-2.5 space-y-2">
+        <div id="sidebar-active-school-card" class="rounded-2xl bg-gradient-to-br from-blue-50/90 to-indigo-50/70 border border-blue-200/80 px-3 py-2.5 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <span id="active-school-display-name" class="text-base font-extrabold text-[#0F2544] truncate">-</span>
             <span id="active-school-role-badge" class="px-2 py-0.5 rounded-full text-sm font-bold bg-[#2563EB] text-white shrink-0">근무학교</span>
@@ -123,15 +136,15 @@
             <span id="home-school-return-label" class="text-slate-600 truncate">내 근무학교: -</span>
             <button id="btn-return-home-school" type="button" class="font-bold text-[#2563EB] hover:underline shrink-0">돌아가기</button>
           </div>
-          <button id="btn-set-home-school" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-sm font-semibold bg-white text-[#2563EB] border border-blue-200 hover:bg-blue-100/70 transition">
+          <button id="btn-set-home-school" type="button" class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-sm font-semibold bg-white/95 text-[#2563EB] border border-blue-200 hover:bg-blue-100/70 transition">
             <i data-lucide="home" class="w-4 h-4"></i>
             <span id="btn-set-home-school-text">내 근무학교로 지정(저장)</span>
           </button>
         </div>
       </div>
 
-      <!-- ② Unified Nationwide School Search + Top-3 Frequent Schools -->
-      <div class="rounded-2xl bg-[#F2F5FA] border border-slate-200/80 p-3.5 space-y-2.5">
+      <!-- Unified Nationwide School Search + Top-3 Frequent Schools -->
+      <div class="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-3 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <label for="school-search-input" class="text-sm font-bold text-slate-700">전국 학교 검색</label>
           <button id="btn-toggle-fav-school" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-sm font-semibold text-amber-700 bg-white border border-slate-200/80 hover:bg-amber-50 transition" title="현재 학교 즐겨찾기">
@@ -144,209 +157,185 @@
         <div class="relative">
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
           <input id="school-search-input" type="text" autocomplete="off" placeholder="학교명 입력 (예: 서울반포초)" class="w-full text-sm bg-white border border-slate-200 rounded-xl pl-9 pr-14 py-2 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-          <button id="btn-unified-school-search" type="button" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg text-sm font-bold bg-[#0F2544] text-white hover:bg-slate-800 transition">검색</button>
+          <button id="btn-unified-school-search" type="button" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg text-sm font-bold bg-gradient-to-r from-[#2563EB] to-[#4F46E5] text-white hover:opacity-95 transition">검색</button>
         </div>
 
-        <!-- 보조 시·도 / 시·군·구 필터 (학교알리미 정밀 조회용) -->
+        <!-- 보조 시·도 / 시·군·구 필터 -->
         <div class="grid grid-cols-2 gap-1.5">
           <select id="sidebar-sido-select" aria-label="시도 필터" class="w-full text-sm font-medium bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
           <select id="sidebar-sgg-select" aria-label="시군구 필터" class="w-full text-sm font-medium bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
         </div>
 
         <!-- 실시간 자동완성 드롭다운 결과 목록 -->
-        <div id="school-search-dropdown" class="hidden max-h-56 overflow-y-auto rounded-xl bg-white border border-blue-200 shadow-md p-1.5 space-y-1"></div>
+        <div id="school-search-dropdown" class="hidden max-h-48 overflow-y-auto custom-thin-scroll rounded-xl bg-white border border-blue-200 shadow-md p-1.5 space-y-1"></div>
 
         <!-- 자주 사용하는 모니터링 학교 최대 3개 -->
         <div class="pt-1 border-t border-slate-200/80 space-y-1.5">
           <div class="flex items-center justify-between">
             <span class="text-sm font-bold text-slate-700">모니터링 학교 (최대 3개)</span>
-            <span class="text-sm text-slate-400">자주 사용</span>
+            <span class="text-sm text-slate-400">빠른 전환</span>
           </div>
           <div id="frequent-schools-list" class="space-y-1.5"></div>
         </div>
       </div>
 
-      <!-- ③ Vertical Navigation Menu (4 Items) -->
-      <nav class="space-y-1.5" aria-label="주 메뉴">
-        <button type="button" data-tab="overview" class="nav-tab nav-pill-active w-full flex items-center justify-between px-4 py-3 rounded-2xl text-base font-semibold transition">
-          <span class="inline-flex items-center gap-3">
-            <i data-lucide="map" class="w-5 h-5"></i>
-            <span>통합 대시보드 · 지도</span>
+      <!-- 숨김 처리된 기상 특보 수동 토글 버튼 (실수 클릭 방지 · DOM 유지) -->
+      <button id="btn-toggle-weather" type="button" class="hidden" style="display:none;" aria-hidden="true" tabindex="-1">
+        <span>기상: 정상</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Mobile Compact Header & Horizontal Tab Bar (< lg) -->
+  <header class="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+    <div class="px-4 py-3 flex items-center justify-between gap-2">
+      <button id="btn-brand-home-mobile" type="button" class="flex items-center gap-2.5 cursor-pointer text-left">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <span class="text-lg font-extrabold text-[#0F2544]">학교앞공사알리미</span>
+      </button>
+      <button id="btn-mobile-menu" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold bg-[#F2F5FA] text-slate-800 border border-slate-200/80">
+        <i data-lucide="menu" class="w-4 h-4"></i>
+        <span>학교 검색</span>
+      </button>
+    </div>
+    <div class="px-3 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
+      <button type="button" data-tab="overview" class="mobile-nav-tab nav-pill-active px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition">대시보드 · 지도</button>
+      <button type="button" data-tab="alerts" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">자동 알림함</button>
+      <button type="button" data-tab="manual" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">수동 측정</button>
+      <button type="button" data-tab="checklist" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">점검표 · 서류</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Wrapper -->
+  <div class="min-h-screen flex flex-col">
+    <!-- ② Top-Center Floating Bar (2 Compact Rows on PC lg+, Stacked on Mobile) -->
+    <div id="top-center-floating-bar" class="px-4 pt-4 pb-2 space-y-2 lg:fixed lg:top-4 lg:left-[336px] lg:right-[396px] lg:z-30 lg:p-0 lg:pointer-events-none transition-all duration-200">
+      <!-- 윗줄: 안심/경고 상태 배지('오늘 할 일') + 3개 KPI 요약 알약 -->
+      <div class="lg:pointer-events-auto rounded-2xl glass-card shadow-lg border border-white/75 p-2 flex flex-col xl:flex-row xl:items-center gap-2">
+        <section id="today-todo-banner" class="flex-1 min-w-0 rounded-xl border px-3 py-1.5 flex items-center justify-between gap-2 bg-emerald-50/90 border-emerald-200/90">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded-full text-sm font-bold bg-emerald-600 text-white shrink-0">오늘 할 일</span>
+            <p id="today-todo-text" class="text-sm font-semibold text-emerald-950 truncate">안전성평가 대상 공사를 확인하는 중입니다...</p>
+          </div>
+          <button id="btn-todo-action" type="button" class="text-sm font-bold text-rose-700 hover:text-rose-900 underline shrink-0">바로가기 →</button>
+        </section>
+
+        <!-- 3개 KPI 요약 알약 -->
+        <section id="kpi-cards-section" class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0" aria-label="핵심 요약 지표">
+          <div class="flex-1 sm:flex-initial inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50/90 border border-rose-200/80">
+            <span class="text-sm font-semibold text-rose-800 whitespace-nowrap">평가 대상</span>
+            <span id="kpi-target-count" class="text-base font-extrabold text-rose-600 tabular-nums">0</span>
+            <span class="text-sm text-rose-700">건</span>
+          </div>
+          <div class="flex-1 sm:flex-initial inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50/90 border border-amber-200/80">
+            <span class="text-sm font-semibold text-amber-800 whitespace-nowrap">주변 참고</span>
+            <span id="kpi-advisory-count" class="text-base font-extrabold text-amber-600 tabular-nums">0</span>
+            <span class="text-sm text-amber-700">건</span>
+          </div>
+          <div class="flex-1 sm:flex-initial inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50/90 border border-blue-200/80">
+            <span class="text-sm font-semibold text-blue-900 whitespace-nowrap">최단 거리</span>
+            <span id="kpi-min-distance" class="text-base font-extrabold text-[#2563EB] tabular-nums">-</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- 실제 기상특보 배너 (data.json remote.weatherAlert.active === true 시에만 슬림 표시) -->
+      <section id="weather-banner" class="hidden lg:pointer-events-auto bg-rose-50/95 backdrop-blur-md rounded-2xl border border-rose-300 px-3.5 py-2 shadow-md flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="p-1.5 rounded-xl bg-rose-100 text-rose-600 shrink-0">
+            <i data-lucide="cloud-lightning" class="w-4 h-4"></i>
           </span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-bold text-rose-900" id="weather-title">기상청 강풍·호우 주의보 발령 중</span>
+              <span class="px-2 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white">특보 발령</span>
+            </div>
+            <p class="text-sm text-rose-800 truncate" id="weather-desc">평가 대상 공사 현장의 외부 비계·크레인·굴착 작업 중지를 확인해 주세요.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 아랫줄: 4개 탭 내비게이션 독 (PC lg+) -->
+      <nav class="hidden lg:flex lg:pointer-events-auto items-center justify-center gap-1.5 rounded-2xl glass-card shadow-lg border border-white/75 p-1.5 w-fit mx-auto" aria-label="주 메뉴">
+        <button type="button" data-tab="overview" class="nav-tab nav-pill-active inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap">
+          <i data-lucide="map" class="w-4 h-4"></i>
+          <span>통합 대시보드 · 지도</span>
         </button>
 
-        <button type="button" data-tab="alerts" class="nav-tab nav-pill-inactive w-full flex items-center justify-between px-4 py-3 rounded-2xl text-base font-semibold transition">
-          <span class="inline-flex items-center gap-3">
-            <i data-lucide="bell" class="w-5 h-5"></i>
-            <span>자동 알림함</span>
-          </span>
+        <button type="button" data-tab="alerts" class="nav-tab nav-pill-inactive inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span>자동 알림함</span>
           <span id="badge-unread-alerts" class="px-2 py-0.5 text-sm rounded-full bg-rose-600 text-white font-bold tabular-nums">0</span>
         </button>
 
-        <button type="button" data-tab="manual" class="nav-tab nav-pill-inactive w-full flex items-center justify-between px-4 py-3 rounded-2xl text-base font-semibold transition">
-          <span class="inline-flex items-center gap-3">
-            <i data-lucide="compass" class="w-5 h-5"></i>
-            <span>수동 측정 판별</span>
-          </span>
+        <button type="button" data-tab="manual" class="nav-tab nav-pill-inactive inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap">
+          <i data-lucide="compass" class="w-4 h-4"></i>
+          <span>수동 측정 판별</span>
         </button>
 
-        <button type="button" data-tab="checklist" class="nav-tab nav-pill-inactive w-full flex items-center justify-between px-4 py-3 rounded-2xl text-base font-semibold transition">
-          <span class="inline-flex items-center gap-3">
-            <i data-lucide="clipboard-check" class="w-5 h-5"></i>
-            <span>점검표 · 서류 검토</span>
-          </span>
+        <button type="button" data-tab="checklist" class="nav-tab nav-pill-inactive inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition whitespace-nowrap">
+          <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+          <span>점검표 · 서류 검토</span>
         </button>
       </nav>
     </div>
 
-    <!-- ④ Bottom Fixed Area: Weather Status Chip + Refresh -->
-    <div class="p-4 border-t border-slate-200/80 bg-slate-50/70 space-y-2">
-      <div class="flex items-center gap-2">
-        <button id="btn-toggle-weather" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200/80 rounded-2xl hover:bg-slate-50 shadow-xs transition" title="기상특보 알림 확인">
-          <i data-lucide="cloud-sun" class="w-4 h-4 text-sky-600"></i>
-          <span>기상: 정상</span>
-        </button>
-        <button id="btn-sync-now" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200/80 rounded-2xl hover:bg-slate-50 shadow-xs transition" title="데이터 새로고침">
-          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-          <span>새로고침</span>
-        </button>
+    <!-- ③ Fullscreen Background Map Layer (100vw × 100vh on PC lg+, Inline Card on Mobile) -->
+    <div id="map-fullscreen-shell" class="px-4 pb-3 lg:p-0 lg:fixed lg:inset-0 lg:w-screen lg:h-screen lg:z-0">
+      <div class="relative w-full h-[380px] sm:h-[460px] lg:h-full rounded-2xl lg:rounded-none overflow-hidden border border-slate-200/80 lg:border-0 shadow-sm lg:shadow-none">
+        <div id="real-map" class="w-full h-full"></div>
       </div>
     </div>
-  </aside>
 
-  <!-- Right Workspace Area -->
-  <div class="lg:pl-72 min-h-screen flex flex-col">
+    <!-- ④ Left-Bottom Floating Map Controls (PC lg+) / Inline Controls (Mobile) -->
+    <div id="bottom-left-map-controls" class="px-4 pb-4 flex flex-wrap items-center gap-2 lg:fixed lg:bottom-4 lg:left-4 lg:z-30 lg:p-0">
+      <div class="inline-flex flex-wrap items-center gap-1 glass-card shadow-lg rounded-2xl border border-white/75 p-1 text-sm font-semibold">
+        <button id="btn-map-street" type="button" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#4F46E5] text-white transition">일반 지도</button>
+        <button id="btn-map-satellite" type="button" class="px-3 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 transition">위성 지도</button>
+        <button id="btn-map-cadastral" type="button" class="px-3 py-1.5 rounded-xl text-slate-700 hover:bg-slate-100 transition" title="현재 지적공부(연속지적도) 연동 준비 중입니다">지적공부</button>
+      </div>
 
-    <!-- Mobile Compact Header & Horizontal Tab Bar (< lg) -->
-    <header class="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
-      <div class="px-4 py-3 flex items-center justify-between gap-2">
-        <button id="btn-brand-home-mobile" type="button" class="flex items-center gap-2.5 cursor-pointer text-left">
-          <div class="w-9 h-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center shadow-sm shrink-0">
-            <i data-lucide="shield-check" class="w-5 h-5"></i>
-          </div>
-          <span class="text-lg font-extrabold text-[#0F2544]">학교앞공사알리미</span>
-        </button>
-        <button id="btn-mobile-menu" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold bg-[#F2F5FA] text-slate-800 border border-slate-200/80">
-          <i data-lucide="menu" class="w-4 h-4"></i>
-          <span>학교·메뉴</span>
+      <div class="inline-flex items-center gap-1 glass-card shadow-lg rounded-2xl border border-white/75 p-1 text-sm font-semibold">
+        <button id="btn-map-zoom-in" type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-xl text-slate-800 hover:bg-slate-100 font-bold text-base transition" title="확대">+</button>
+        <button id="btn-map-zoom-out" type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-xl text-slate-800 hover:bg-slate-100 font-bold text-base transition" title="축소">−</button>
+        <button id="btn-map-fit" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-[#2563EB] hover:bg-blue-100 text-sm font-bold transition" title="학교 중심 맞춤">
+          <i data-lucide="crosshair" class="w-4 h-4"></i>
+          <span>학교 중심</span>
         </button>
       </div>
-      <div class="px-3 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
-        <button type="button" data-tab="overview" class="mobile-nav-tab nav-pill-active px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition">대시보드 · 지도</button>
-        <button type="button" data-tab="alerts" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">자동 알림함</button>
-        <button type="button" data-tab="manual" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">수동 측정</button>
-        <button type="button" data-tab="checklist" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">점검표 · 서류</button>
+
+      <div class="inline-flex flex-wrap items-center gap-2.5 glass-card shadow-lg rounded-2xl border border-white/75 px-3.5 py-2 text-sm text-slate-700">
+        <span class="inline-flex items-center gap-1 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-[#2563EB] inline-block"></span>학교</span>
+        <span class="inline-flex items-center gap-1 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span>평가 대상</span>
+        <span class="inline-flex items-center gap-1 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>200m 참고</span>
+        <span class="text-slate-500 tabular-nums font-semibold">4m · 50m · 200m</span>
       </div>
-    </header>
 
-    <!-- Main White Bento Workspace -->
-    <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-7 py-5 space-y-5">
+      <button id="btn-sync-now" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-bold text-slate-700 glass-card border border-white/75 rounded-2xl hover:bg-white shadow-lg transition" title="데이터 새로고침">
+        <i data-lucide="refresh-cw" class="w-4 h-4 text-[#2563EB]"></i>
+        <span>새로고침</span>
+      </button>
+    </div>
 
-      <!-- Top-most 1-Line "오늘 할 일" Summary Banner -->
-      <section id="today-todo-banner" class="rounded-2xl border px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2 bg-rose-50 border-rose-200/90">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span class="px-2.5 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white shrink-0">오늘 할 일</span>
-          <p id="today-todo-text" class="text-sm sm:text-base font-semibold text-rose-950 truncate">안전성평가 대상 공사를 확인하는 중입니다...</p>
-        </div>
-        <button id="btn-todo-action" type="button" class="text-sm font-bold text-rose-700 hover:text-rose-900 underline shrink-0">점검표·서류 바로가기 →</button>
-      </section>
+    <!-- Main Content Views -->
+    <main class="flex-1 w-full px-4 pb-6 lg:p-0 space-y-5">
 
-      <!-- Weather Advisory Banner (Shown only when active) -->
-      <section id="weather-banner" class="hidden bg-rose-50 rounded-2xl border border-rose-300 px-4 py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <span class="p-2.5 rounded-xl bg-rose-100 text-rose-600 shrink-0">
-            <i data-lucide="cloud-lightning" class="w-5 h-5"></i>
-          </span>
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="text-base font-bold text-rose-900" id="weather-title">기상청 강풍·호우 주의보 발령 중</span>
-              <span class="px-2.5 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white">특보 발령</span>
-            </div>
-            <p class="text-sm text-rose-800 mt-0.5" id="weather-desc">평가 대상 공사 현장의 외부 비계·크레인·굴착 작업 중지를 확인해 주세요.</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- KPI Bento Cards (3 Core Metrics — Hidden on Checklist Tab) -->
-      <section id="kpi-cards-section" class="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-label="핵심 요약 지표">
-        <div class="rounded-3xl border border-rose-200/70 bg-gradient-to-br from-white via-rose-50/40 to-rose-100/60 p-5 shadow-sm flex items-center justify-between">
-          <div>
-            <span class="text-sm font-semibold text-slate-600">안전성평가 대상</span>
-            <div class="mt-1.5 flex items-baseline gap-2">
-              <span id="kpi-target-count" class="text-4xl font-extrabold text-rose-600 tabular-nums">0</span>
-              <span class="text-sm font-medium text-slate-600">건 (점검 필요)</span>
-            </div>
-          </div>
-          <span class="w-12 h-12 rounded-2xl bg-white/90 text-rose-600 border border-rose-100 shadow-xs flex items-center justify-center shrink-0">
-            <i data-lucide="alert-triangle" class="w-6 h-6"></i>
-          </span>
+      <!-- TAB 1: Overview — Right Floating Panel (with Collapse/Expand) -->
+      <section id="view-overview" class="tab-view lg:fixed lg:top-4 lg:right-4 lg:bottom-4 lg:z-30 lg:w-[372px] lg:flex lg:flex-col lg:pointer-events-none transition-all duration-200">
+        <!-- 우측 패널 접기/펼치기 버튼 (PC lg+) -->
+        <div class="hidden lg:flex justify-end mb-2 pointer-events-auto">
+          <button id="btn-toggle-right-panel" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl glass-card shadow-lg border border-white/75 text-sm font-bold text-[#0F2544] hover:bg-white transition" title="우측 목록 패널 접기/펼치기">
+            <span id="right-panel-toggle-icon">▶</span>
+            <span id="right-panel-toggle-label">목록 접기</span>
+          </button>
         </div>
 
-        <div class="rounded-3xl border border-amber-200/70 bg-gradient-to-br from-white via-amber-50/40 to-amber-100/50 p-5 shadow-sm flex items-center justify-between">
-          <div>
-            <span class="text-sm font-semibold text-slate-600">주변 참고 공사</span>
-            <div class="mt-1.5 flex items-baseline gap-2">
-              <span id="kpi-advisory-count" class="text-4xl font-extrabold text-amber-600 tabular-nums">0</span>
-              <span class="text-sm font-medium text-slate-600">건 (참고용)</span>
-            </div>
-          </div>
-          <span class="w-12 h-12 rounded-2xl bg-white/90 text-amber-600 border border-amber-100 shadow-xs flex items-center justify-center shrink-0">
-            <i data-lucide="info" class="w-6 h-6"></i>
-          </span>
-        </div>
-
-        <div class="rounded-3xl border border-blue-200/70 bg-gradient-to-br from-white via-sky-50/40 to-blue-100/60 p-5 shadow-sm flex items-center justify-between">
-          <div>
-            <span class="text-sm font-semibold text-slate-600">가장 가까운 거리</span>
-            <div class="mt-1.5 flex items-baseline gap-2">
-              <span id="kpi-min-distance" class="text-4xl font-extrabold text-[#0F2544] tabular-nums">-</span>
-              <span class="text-sm font-medium text-slate-600">학교 담장 기준</span>
-            </div>
-          </div>
-          <span class="w-12 h-12 rounded-2xl bg-white/90 text-[#2563EB] border border-blue-100 shadow-xs flex items-center justify-center shrink-0">
-            <i data-lucide="ruler" class="w-6 h-6"></i>
-          </span>
-        </div>
-      </section>
-
-      <!-- TAB 1: Overview & Wide Real Leaflet Map Bento -->
-      <section id="view-overview" class="tab-view grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <!-- Wide Real Map Card with Floating Frosted-Glass Pills -->
-        <div class="xl:col-span-8 bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
-          <div class="relative flex-1 min-h-[480px] lg:min-h-[560px]">
-            <!-- Top-Left Floating Frosted-Glass Layer Pill -->
-            <div class="absolute top-3.5 left-3.5 z-[400] inline-flex flex-wrap items-center gap-1 bg-white/85 backdrop-blur-md shadow-md rounded-full border border-white/70 p-1 text-sm font-semibold">
-              <button id="btn-map-street" type="button" class="px-3.5 py-1.5 rounded-full bg-[#0F2544] text-white transition">일반 지도</button>
-              <button id="btn-map-satellite" type="button" class="px-3.5 py-1.5 rounded-full text-slate-700 hover:bg-slate-100 transition">위성 지도</button>
-              <button id="btn-map-cadastral" type="button" class="px-3.5 py-1.5 rounded-full text-slate-700 hover:bg-slate-100 transition" title="현재 지적공부(연속지적도) 연동 준비 중입니다">지적공부</button>
-            </div>
-
-            <!-- Top-Right Floating Frosted-Glass Zoom & Center Pill -->
-            <div class="absolute top-3.5 right-3.5 z-[400] inline-flex items-center gap-1 bg-white/85 backdrop-blur-md shadow-md rounded-full border border-white/70 p-1 text-sm font-semibold">
-              <button id="btn-map-zoom-in" type="button" class="w-9 h-9 inline-flex items-center justify-center rounded-full text-slate-800 hover:bg-slate-100 font-bold text-lg transition" title="확대">+</button>
-              <button id="btn-map-zoom-out" type="button" class="w-9 h-9 inline-flex items-center justify-center rounded-full text-slate-800 hover:bg-slate-100 font-bold text-lg transition" title="축소">−</button>
-              <button id="btn-map-fit" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blue-50 text-[#2563EB] hover:bg-blue-100 text-sm font-bold transition" title="학교 중심 맞춤">
-                <i data-lucide="crosshair" class="w-4 h-4"></i>
-                <span>학교 중심</span>
-              </button>
-            </div>
-
-            <div id="real-map" class="w-full h-[480px] lg:h-[580px]"></div>
-          </div>
-
-          <div class="px-5 py-3 bg-white border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-            <div class="flex flex-wrap items-center gap-4">
-              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#2563EB] inline-block"></span>학교 담장(부지 경계)</span>
-              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-600 inline-block"></span>평가 대상</span>
-              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>200m 이내 주변 참고</span>
-            </div>
-            <span class="text-sm text-slate-500">4m 이내 의무 대상 · 4~50m 영향거리 · 50~200m 참고 · 반경 <strong class="text-rose-600 tabular-nums">4m</strong> · <strong class="text-orange-600 tabular-nums">50m</strong> · <strong class="text-slate-700 tabular-nums">200m</strong></span>
-          </div>
-        </div>
-
-        <!-- Right Column: Site List + Selected Site Detail Bento Cards -->
-        <div class="xl:col-span-4 space-y-4">
-          <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-3">
+        <!-- 우측 플로팅 패널 본문 -->
+        <div id="right-panel-body" class="space-y-3.5 lg:flex-1 lg:overflow-y-auto custom-thin-scroll lg:pr-0.5 lg:pointer-events-auto">
+          <!-- 감지된 주변 공사 목록 -->
+          <div class="glass-card rounded-2xl border border-white/75 p-4 shadow-lg space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-base font-bold text-slate-900">감지된 주변 공사 목록</h3>
               <button id="btn-live-proxy-fetch" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-sm font-semibold bg-blue-50 text-[#2563EB] hover:bg-blue-100 transition" title="Cloudflare 중계 서버로 실시간 건축HUB 조회">
@@ -365,22 +354,23 @@
               <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
               <div class="min-w-0">
                 <p class="font-bold text-rose-900">오류가 발생했습니다. 잠시 후 다시 이용해 주세요.</p>
-                <p id="live-fetch-error-detail" class="text-xs text-rose-700 mt-0.5"></p>
+                <p id="live-fetch-error-detail" class="text-sm text-rose-700 mt-0.5"></p>
               </div>
             </div>
-            <div id="site-list-container" class="space-y-2.5 max-h-56 overflow-y-auto pr-1"></div>
+            <div id="site-list-container" class="space-y-2 max-h-56 overflow-y-auto custom-thin-scroll pr-1"></div>
           </div>
 
-          <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm" id="selected-site-card">
+          <!-- 선택 공사 상세 정보 -->
+          <div class="glass-card rounded-2xl border border-white/75 p-4 shadow-lg" id="selected-site-card">
             <div class="flex items-start justify-between gap-2 mb-3">
               <div>
-                <span id="detail-badge" class="inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-2"></span>
+                <span id="detail-badge" class="inline-flex items-center px-3 py-0.5 rounded-full text-sm font-bold mb-1.5"></span>
                 <h3 id="detail-title" class="text-lg font-bold text-slate-900">공사를 선택하세요</h3>
                 <p id="detail-address" class="text-sm text-slate-500 mt-0.5"></p>
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-2 bg-[#F2F5FA] rounded-2xl p-3 border border-slate-200/70 mb-3 text-center">
+            <div class="grid grid-cols-3 gap-2 bg-[#F2F5FA]/90 rounded-2xl p-2.5 border border-slate-200/70 mb-3 text-center">
               <div>
                 <div class="text-sm text-slate-500">이격거리</div>
                 <div id="detail-distance" class="text-lg font-extrabold text-[#0F2544] mt-0.5 tabular-nums">-</div>
@@ -396,7 +386,7 @@
             </div>
 
             <!-- Contractor & Permit Details -->
-            <div class="grid grid-cols-2 gap-x-3 gap-y-2 bg-slate-50/70 rounded-2xl p-3.5 border border-slate-200/70 mb-3 text-sm">
+            <div class="grid grid-cols-2 gap-x-3 gap-y-2 bg-white/80 rounded-2xl p-3 border border-slate-200/70 mb-3 text-sm">
               <div>
                 <span class="text-slate-400 block">시공사명</span>
                 <span id="detail-contractor" class="font-semibold text-slate-800">-</span>
@@ -419,35 +409,32 @@
               </div>
             </div>
 
-            <div id="detail-reason-box" class="rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border"></div>
+            <div id="detail-reason-box" class="rounded-2xl p-3 text-sm leading-relaxed mb-3.5 border"></div>
 
-            <button id="btn-go-checklist" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-base font-bold bg-[#2563EB] text-white hover:bg-blue-700 shadow-sm transition">
+            <button id="btn-go-checklist" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-base font-bold bg-gradient-to-r from-[#2563EB] to-[#4F46E5] text-white hover:opacity-95 shadow-md transition">
               <i data-lucide="clipboard-list" class="w-5 h-5"></i>
               <span>점검표 · 서류 확인하기</span>
             </button>
           </div>
-        </div>
 
-        <!-- Bottom Full-Width Bento Card: 평가자료 업데이트 현황 (data.json updateSources) -->
-        <div id="update-sources-panel" class="xl:col-span-12 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="w-8 h-8 rounded-xl bg-blue-50 text-[#2563EB] inline-flex items-center justify-center">
-                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-              </span>
-              <div>
-                <h3 class="text-base font-bold text-slate-900">평가자료 업데이트 현황</h3>
-                <p class="text-sm text-slate-500">법제처 국가법령정보센터 · 한국교육시설안전원 · 공공데이터 API 최신 확인 내역</p>
+          <!-- 평가자료 업데이트 현황 (data.json updateSources) -->
+          <div id="update-sources-panel" class="glass-card rounded-2xl border border-white/75 p-4 shadow-lg space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-xl bg-blue-50 text-[#2563EB] inline-flex items-center justify-center">
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </span>
+                <h3 class="text-sm font-bold text-slate-900">평가자료 업데이트 현황</h3>
               </div>
+              <span id="update-sources-sync-badge" class="px-2.5 py-0.5 rounded-full text-sm font-semibold bg-white text-slate-700 border border-slate-200/80 tabular-nums">최신 확인 대기</span>
             </div>
-            <span id="update-sources-sync-badge" class="px-3 py-1 rounded-full text-sm font-semibold bg-[#F2F5FA] text-slate-700 border border-slate-200/80 tabular-nums">최신 확인 대기</span>
+            <div id="update-sources-list" class="space-y-2"></div>
           </div>
-          <div id="update-sources-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
         </div>
       </section>
 
-      <!-- TAB 2: Two-Tier Automatic Notification Center -->
-      <section id="view-alerts" class="tab-view hidden space-y-4">
+      <!-- TAB 2: Two-Tier Automatic Notification Center (Clean White Sheet Overlay on PC) -->
+      <section id="view-alerts" class="tab-view hidden space-y-4 lg:fixed lg:top-[136px] lg:left-[336px] lg:right-6 lg:bottom-6 lg:z-30 lg:overflow-y-auto custom-thin-scroll lg:rounded-3xl lg:bg-white/95 lg:backdrop-blur-md lg:shadow-2xl lg:border lg:border-slate-200/90 lg:p-6">
         <div class="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div>
@@ -472,7 +459,7 @@
       </section>
 
       <!-- TAB 3: Manual Measurement & Assessment Checker -->
-      <section id="view-manual" class="tab-view hidden space-y-5">
+      <section id="view-manual" class="tab-view hidden space-y-5 lg:fixed lg:top-[136px] lg:left-[336px] lg:right-6 lg:bottom-6 lg:z-30 lg:overflow-y-auto custom-thin-scroll lg:rounded-3xl lg:bg-white/95 lg:backdrop-blur-md lg:shadow-2xl lg:border lg:border-slate-200/90 lg:p-6">
         <div class="bg-gradient-to-r from-blue-50 via-white to-sky-50 rounded-3xl border border-blue-200/80 p-5 shadow-sm">
           <div class="flex items-start gap-3">
             <span class="p-2.5 rounded-2xl bg-[#2563EB] text-white shrink-0 mt-0.5">
@@ -564,7 +551,7 @@
       </section>
 
       <!-- TAB 4: Simplified 3-Step Sequential Checklist & Document Review -->
-      <section id="view-checklist" class="tab-view hidden space-y-4">
+      <section id="view-checklist" class="tab-view hidden space-y-4 lg:fixed lg:top-[136px] lg:left-[336px] lg:right-6 lg:bottom-6 lg:z-30 lg:overflow-y-auto custom-thin-scroll lg:rounded-3xl lg:bg-white/95 lg:backdrop-blur-md lg:shadow-2xl lg:border lg:border-slate-200/90 lg:p-6">
         <!-- Top 1-Line Summary Bar -->
         <div class="bg-white rounded-3xl border border-slate-200/80 px-5 py-4 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -1897,16 +1884,16 @@
       const btn = document.getElementById("btn-todo-action");
 
       if (targets.length > 0) {
-        banner.className = "rounded-2xl border px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2 bg-rose-50 border-rose-200/90";
+        banner.className = "flex-1 min-w-0 rounded-xl border px-3 py-1.5 flex items-center justify-between gap-2 bg-rose-50/95 border-rose-200/90";
         const first = targets[0];
         const extra = targets.length > 1 ? ` 외 ${targets.length - 1}건` : "";
-        textEl.className = "text-sm sm:text-base font-semibold text-rose-950 truncate";
+        textEl.className = "text-sm font-semibold text-rose-950 truncate";
         textEl.textContent = `[${school.name}] 평가 대상 ${targets.length}건 점검 필요 — '${first.name}' (${Number(first.distanceM).toFixed(1)}m)${extra}`;
         btn.classList.remove("hidden");
       } else {
-        banner.className = "rounded-2xl border px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border-emerald-200/90";
-        textEl.className = "text-sm sm:text-base font-semibold text-emerald-900 truncate";
-        textEl.textContent = `[${school.name}] 오늘 당장 처리할 안전성평가 대상 공사가 없습니다. (안심 상태)`;
+        banner.className = "flex-1 min-w-0 rounded-xl border px-3 py-1.5 flex items-center justify-between gap-2 bg-emerald-50/95 border-emerald-200/90";
+        textEl.className = "text-sm font-semibold text-emerald-900 truncate";
+        textEl.textContent = `[${school.name}] 안전성평가 대상 공사 없음 (안심 상태)`;
         btn.classList.add("hidden");
       }
     }
@@ -3328,16 +3315,28 @@
         }
       });
 
+      // 모바일(<lg)에서는 비지도 탭 전환 시 인라인 지도·컨트롤 숨김 (데스크톱 lg+에서는 전면 배경 지도 유지)
+      const mapShell = document.getElementById("map-fullscreen-shell");
+      const bottomCtrls = document.getElementById("bottom-left-map-controls");
+      if (mapShell) {
+        mapShell.classList.toggle("hidden", tabName !== "overview");
+        mapShell.classList.add("lg:block");
+      }
+      if (bottomCtrls) {
+        bottomCtrls.classList.toggle("hidden", tabName !== "overview");
+        bottomCtrls.classList.toggle("lg:flex", tabName === "overview");
+      }
+
       closeMobileSidebar();
       renderAll(false);
       if (tabName === "overview" && leafletMap) {
-        setTimeout(() => leafletMap.invalidateSize(), 120);
+        setTimeout(() => leafletMap.invalidateSize(), 150);
       }
     }
 
     function renderAll(shouldRecenterMap = false) {
       const kpiSection = document.getElementById("kpi-cards-section");
-      if (kpiSection) kpiSection.classList.toggle("hidden", activeTab === "checklist");
+      if (kpiSection) kpiSection.classList.remove("hidden");
       renderTodayTodoBanner();
       renderWeatherBanner();
       renderSchoolSelect();
@@ -3606,11 +3605,31 @@
       showToast("최신 자동 확인 데이터를 새로고침했습니다.", "success");
     });
 
-    document.getElementById("btn-toggle-weather").addEventListener("click", () => {
-      weatherAlertActive = !weatherAlertActive;
-      renderAll(false);
-      showToast(weatherAlertActive ? "기상특보 발령: 대상 현장 작업 중지 알림이 활성화되었습니다." : "기상특보가 해제되었습니다.", weatherAlertActive ? "warning" : "info");
-    });
+    // 수동 기상특보 테스트 토글 비활성화 (실제 data.json의 remote.weatherAlert.active만 반영)
+    let rightPanelCollapsed = false;
+    const toggleRightPanelBtn = document.getElementById("btn-toggle-right-panel");
+    if (toggleRightPanelBtn) {
+      toggleRightPanelBtn.addEventListener("click", () => {
+        rightPanelCollapsed = !rightPanelCollapsed;
+        const body = document.getElementById("right-panel-body");
+        const icon = document.getElementById("right-panel-toggle-icon");
+        const label = document.getElementById("right-panel-toggle-label");
+        const topBar = document.getElementById("top-center-floating-bar");
+        const overviewSec = document.getElementById("view-overview");
+        if (body) body.classList.toggle("hidden", rightPanelCollapsed);
+        if (icon) icon.textContent = rightPanelCollapsed ? "◀" : "▶";
+        if (label) label.textContent = rightPanelCollapsed ? "목록 펼치기" : "목록 접기";
+        if (overviewSec) {
+          overviewSec.classList.toggle("lg:w-[372px]", !rightPanelCollapsed);
+          overviewSec.classList.toggle("lg:w-auto", rightPanelCollapsed);
+        }
+        if (topBar) {
+          topBar.classList.toggle("lg:right-[396px]", !rightPanelCollapsed);
+          topBar.classList.toggle("lg:right-36", rightPanelCollapsed);
+        }
+        setTimeout(() => leafletMap && leafletMap.invalidateSize(), 260);
+      });
+    }
 
     document.getElementById("toggle-weekly-digest").addEventListener("change", (e) => {
       weeklyDigestEnabled = e.target.checked;
