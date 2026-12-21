@@ -343,15 +343,19 @@
           </button>
         </div>
 
-        <!-- 단일 통합 검색창 (학교알리미 전국 실시간 자동완성) -->
+        <!-- 단일 통합 검색창 (schools_index.json 전국 즉시 자동완성 · 폴백 프록시 지원) -->
         <div class="relative">
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input id="school-search-input" type="text" autocomplete="off" placeholder="학교명 입력 (예: 서울반포초)" class="w-full text-sm bg-white border border-slate-200 rounded-xl pl-9 pr-14 py-2 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <input id="school-search-input" type="text" autocomplete="off" placeholder="학교명만 입력 (예: 청연중, 보광초)" class="w-full text-sm bg-white border border-slate-200 rounded-xl pl-9 pr-14 py-2 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           <button id="btn-unified-school-search" type="button" class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg text-sm font-bold bg-gradient-to-r from-[#2563EB] to-[#4F46E5] text-white hover:opacity-95 transition">검색</button>
         </div>
 
-        <!-- 보조 시·도 / 시·군·구 필터 -->
-        <div class="grid grid-cols-2 gap-1.5">
+        <!-- 보조 시·도 / 시·군·구 필터 (기본 접힘 · 필요 시에만 펼침) -->
+        <div class="flex items-center justify-between">
+          <span id="schools-index-status" class="text-sm text-slate-500">전국 학교명 즉시 검색 지원</span>
+          <button id="btn-toggle-region-filter" type="button" class="text-sm font-semibold text-[#2563EB] hover:underline">지역 필터 ▾</button>
+        </div>
+        <div id="sidebar-region-filter-wrap" class="hidden grid grid-cols-2 gap-1.5">
           <select id="sidebar-sido-select" aria-label="시도 필터" class="w-full text-sm font-medium bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
           <select id="sidebar-sgg-select" aria-label="시군구 필터" class="w-full text-sm font-medium bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
         </div>
@@ -3561,7 +3565,100 @@
       }
     });
 
-    // --- 통합 전국 학교 검색 (학교알리미 실시간 자동완성 드롭다운) ---
+    // --- 전국 학교 인덱스(schools_index.json) 1회 로드 + 즉시 자동완성 검색 ---
+    let schoolsIndexCache = null; // null: 미로드/실패, Array: 로드 완료
+    let schoolsIndexLoading = null;
+
+    function getRegionLabelByCode(sidoCode, sggCode) {
+      const sido = KR_SIDO_SGG.find(s => s.sido === String(sidoCode || ""));
+      if (!sido) return "";
+      const sidoShort = sido.sidoNm.replace(/(특별시|광역시|특별자치시|특별자치도|도)$/, "");
+      const sgg = sido.sggs.find(([c]) => c === String(sggCode || ""));
+      return sgg ? `${sidoShort} ${sgg[1]}` : sidoShort;
+    }
+
+    function expandSchoolQueryVariants(rawQuery) {
+      const compact = String(rawQuery || "").replace(/\s+/g, "").toLowerCase();
+      if (!compact) return [];
+      const variants = [compact];
+      // '초/중/고' 축약 입력 매칭 지원 (예: '청연중' -> '청연중학교', '보광초' -> '보광초등학교')
+      if (compact.endsWith("초") && !compact.endsWith("초등")) variants.push(compact + "등학교");
+      else if (compact.endsWith("초등")) variants.push(compact + "학교");
+      else if (compact.endsWith("중") && !compact.endsWith("중학")) variants.push(compact + "학교");
+      else if (compact.endsWith("고") && !compact.endsWith("고등")) variants.push(compact + "등학교");
+      return variants;
+    }
+
+    async function loadSchoolsIndex() {
+      if (Array.isArray(schoolsIndexCache)) return schoolsIndexCache;
+      if (schoolsIndexLoading) return schoolsIndexLoading;
+      schoolsIndexLoading = (async () => {
+        try {
+          const resp = await fetch("./schools_index.json", { cache: "default" });
+          if (!resp.ok) return null;
+          const data = await resp.json();
+          const list = Array.isArray(data) ? data : (Array.isArray(data?.schools) ? data.schools : null);
+          if (list && list.length > 0) {
+            schoolsIndexCache = list.map(item => ({
+              n: String(item.n || ""),
+              nNorm: String(item.n || "").replace(/\s+/g, "").toLowerCase(),
+              sc: String(item.sc || ""),
+              gc: String(item.gc || ""),
+              a: String(item.a || ""),
+              aNorm: String(item.a || "").replace(/\s+/g, "").toLowerCase(),
+              k: String(item.k || ""),
+              lat: item.lat !== undefined ? Number(item.lat) : 0,
+              lng: item.lng !== undefined ? Number(item.lng) : 0,
+              regionLabel: getRegionLabelByCode(item.sc, item.gc)
+            }));
+            const statusEl = document.getElementById("schools-index-status");
+            if (statusEl) {
+              statusEl.textContent = `전국 ${schoolsIndexCache.length.toLocaleString()}개교 즉시 검색`;
+            }
+            return schoolsIndexCache;
+          }
+        } catch (e) {}
+        return null;
+      })();
+      return schoolsIndexLoading;
+    }
+
+    function searchInSchoolsIndex(query, sidoCode = "", sggCode = "") {
+      if (!Array.isArray(schoolsIndexCache) || schoolsIndexCache.length === 0) return null;
+      const variants = expandSchoolQueryVariants(query);
+      if (variants.length === 0) return [];
+
+      const results = [];
+      for (let i = 0; i < schoolsIndexCache.length; i++) {
+        const s = schoolsIndexCache[i];
+        if (sidoCode && s.sc !== sidoCode) continue;
+        if (sggCode && s.gc !== sggCode) continue;
+        let rank = 0;
+        for (const v of variants) {
+          if (s.nNorm === v) { rank = 4; break; }
+          if (s.nNorm.startsWith(v)) { rank = Math.max(rank, 3); }
+          else if (s.nNorm.includes(v)) { rank = Math.max(rank, 2); }
+          else if (s.aNorm.includes(v)) { rank = Math.max(rank, 1); }
+        }
+        if (rank > 0) {
+          results.push({ s, rank });
+        }
+      }
+      results.sort((a, b) => b.rank - a.rank || a.s.n.length - b.s.n.length);
+      return results.slice(0, 20).map(({ s }) => ({
+        name: s.n,
+        address: s.a,
+        sidoCode: s.sc,
+        sggCode: s.gc,
+        schoolKind: s.k,
+        regionLabel: s.regionLabel,
+        lat: s.lat,
+        lon: s.lng,
+        lng: s.lng
+      }));
+    }
+
+    // --- 통합 전국 학교 검색 (schools_index.json 우선 · 미존재 시 프록시 폴백) ---
     let schoolSearchDebounce = null;
     async function runUnifiedSchoolSearch(immediate = false) {
       const inputEl = document.getElementById("school-search-input");
@@ -3574,22 +3671,27 @@
         return;
       }
 
-      const qNorm = q.replace(/\s+/g, "").toLowerCase();
-      const localMatches = appData.schools.filter(s =>
-        s.name.replace(/\s+/g, "").toLowerCase().includes(qNorm) ||
-        (s.address || "").replace(/\s+/g, "").toLowerCase().includes(qNorm)
-      );
+      const sidoCode = document.getElementById("sidebar-sido-select")?.value || "";
+      const sggCode = document.getElementById("sidebar-sgg-select")?.value || "";
+      const variants = expandSchoolQueryVariants(q);
+      const localMatches = appData.schools.filter(s => {
+        const nm = s.name.replace(/\s+/g, "").toLowerCase();
+        const ad = (s.address || "").replace(/\s+/g, "").toLowerCase();
+        return variants.some(v => nm.includes(v) || ad.includes(v));
+      });
 
-      const renderDropdownItems = (remoteSchools = [], statusMsg = "") => {
+      const renderDropdownItems = (remoteSchools = [], statusMsg = "", sourceLabel = "학교알리미") => {
         const combined = [];
-        const seenNames = new Set();
+        const seenKeys = new Set();
         localMatches.forEach(s => {
-          seenNames.add(s.name);
+          const k = `${s.name}|${s.sggCode || s.address || ""}`;
+          seenKeys.add(k);
           combined.push({ ...s, _isLocal: true });
         });
         remoteSchools.forEach(s => {
-          if (!seenNames.has(s.name)) {
-            seenNames.add(s.name);
+          const k = `${s.name}|${s.sggCode || s.address || ""}`;
+          if (!seenKeys.has(k)) {
+            seenKeys.add(k);
             combined.push({ ...s, _isLocal: false });
           }
         });
@@ -3599,17 +3701,24 @@
           html += `<div class="px-2.5 py-1.5 text-sm text-slate-500">${statusMsg}</div>`;
         }
         if (combined.length > 0) {
-          html += combined.slice(0, 15).map((s, idx) => `
-            <button type="button" data-ac-idx="${idx}" class="btn-ac-school w-full text-left px-2.5 py-2 rounded-lg hover:bg-blue-50 transition">
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-sm font-bold text-slate-900 truncate">${s.name}</span>
-                <span class="text-sm font-semibold ${s._isLocal ? "text-emerald-700" : "text-[#2563EB]"} shrink-0">${s._isLocal ? "등록" : "학교알리미"}</span>
-              </div>
-              <div class="text-sm text-slate-500 truncate">${s.address || "주소 확인 중"}</div>
-            </button>
-          `).join("");
+          html += combined.slice(0, 20).map((s, idx) => {
+            const kindTag = s.schoolKind ? `<span class="px-1.5 py-0.5 rounded-md text-sm font-bold bg-slate-100 text-slate-700 shrink-0">${s.schoolKind}</span>` : "";
+            const regionText = s.regionLabel ? `[${s.regionLabel}] ` : "";
+            return `
+              <button type="button" data-ac-idx="${idx}" class="btn-ac-school w-full text-left px-2.5 py-2 rounded-lg hover:bg-blue-50 transition">
+                <div class="flex items-center justify-between gap-1.5">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="text-sm font-bold text-slate-900 truncate">${s.name}</span>
+                    ${kindTag}
+                  </div>
+                  <span class="text-sm font-semibold ${s._isLocal ? "text-emerald-700" : "text-[#2563EB]"} shrink-0">${s._isLocal ? "등록" : sourceLabel}</span>
+                </div>
+                <div class="text-sm text-slate-500 truncate">${regionText}${s.address || "주소 확인 중"}</div>
+              </button>
+            `;
+          }).join("");
         } else if (!statusMsg) {
-          html += `<div class="px-2.5 py-2 text-sm text-slate-500">일치하는 학교가 없습니다. 위 시·도/시·군·구를 선택하거나 학교명(예: 서울반포초)을 입력해 보세요.</div>`;
+          html += `<div class="px-2.5 py-2 text-sm text-slate-500">일치하는 학교가 없습니다. 학교명 일부(예: 청연중, 보광초)로 다시 입력해 보세요.</div>`;
         }
 
         dropdown.innerHTML = html;
@@ -3622,23 +3731,27 @@
             dropdown.classList.add("hidden");
             inputEl.value = "";
 
-            const existing = appData.schools.find(s => s.id === picked.id || s.name === picked.name);
+            const existing = appData.schools.find(s =>
+              s.id === picked.id ||
+              (s.name === picked.name && (!picked.sggCode || !s.sggCode || s.sggCode === picked.sggCode))
+            );
             if (existing) {
               if (picked.sggCode && !existing.sggCode) existing.sggCode = picked.sggCode;
+              if (picked.address && !existing.address) existing.address = picked.address;
               selectSchoolAndSync(existing, true);
               return;
             }
-            const lat = Number(picked.lat) || 37.5665;
-            const lon = Number(picked.lon ?? picked.lng) || 126.9780;
+            const lat = Number(picked.lat) || 0;
+            const lon = Number(picked.lon ?? picked.lng) || 0;
             const newSchool = {
-              id: `schoolinfo-${picked.schoolCode || Date.now()}`,
+              id: `schoolinfo-${picked.schoolCode || picked.sggCode || Date.now()}-${picked.name}`,
               name: picked.name,
               address: picked.address || "",
               sggCode: picked.sggCode || document.getElementById("sidebar-sgg-select")?.value || "",
-              lat,
-              lon,
-              lng: lon,
-              boundaryLatLng: buildDefaultSchoolBoundary(lat, lon),
+              lat: lat || 37.5665,
+              lon: lon || 126.9780,
+              lng: lon || 126.9780,
+              boundaryLatLng: buildDefaultSchoolBoundary(lat || 37.5665, lon || 126.9780),
               sites: []
             };
             selectSchoolAndSync(newSchool, true);
@@ -3647,19 +3760,34 @@
         });
       };
 
-      // 1) 로컬 매칭 즉시 표시 + 학교알리미 전국 실시간 조회
+      // 1) schools_index.json이 로드되어 있으면 시·도/시·군·구 선택 없이 즉시 로컬 메모리 검색
+      if (Array.isArray(schoolsIndexCache)) {
+        const idxMatches = searchInSchoolsIndex(q, sidoCode, sggCode) || [];
+        renderDropdownItems(idxMatches, idxMatches.length === 0 && localMatches.length === 0 ? "인덱스에서 일치하는 학교가 없습니다. 필요 시 [지역 필터]를 열어 프록시 검색을 시도해 보세요." : "", "전국인덱스");
+        return;
+      }
+
+      // 2) schools_index.json 미존재/로드 실패 시 기존 searchSchools 프록시 검색으로 자동 폴백
       renderDropdownItems([], "학교알리미(schoolinfo.go.kr) 전국 검색 중...");
       if (!immediate && q.length < 2) return;
 
-      const sidoCode = document.getElementById("sidebar-sido-select")?.value || "";
-      const sggCode = document.getElementById("sidebar-sgg-select")?.value || "";
       const res = await searchSchoolsFromSchoolInfo(q, sidoCode, sggCode);
-      if (inputEl.value.trim() !== q) return; // stale response guard
+      if (inputEl.value.trim() !== q) return;
       if (res.ok) {
-        renderDropdownItems(res.schools, res.schools.length === 0 && localMatches.length === 0 ? "검색 결과가 없습니다. 시·도/시·군·구를 선택해 다시 검색해 보세요." : "");
+        renderDropdownItems(res.schools, res.schools.length === 0 && localMatches.length === 0 ? "검색 결과가 없습니다. [지역 필터]에서 시·도/시·군·구를 선택해 보세요." : "");
       } else {
         renderDropdownItems([], localMatches.length > 0 ? "" : res.error);
       }
+    }
+
+    const regionFilterToggleBtn = document.getElementById("btn-toggle-region-filter");
+    if (regionFilterToggleBtn) {
+      regionFilterToggleBtn.addEventListener("click", () => {
+        const wrap = document.getElementById("sidebar-region-filter-wrap");
+        if (!wrap) return;
+        const isHidden = wrap.classList.toggle("hidden");
+        regionFilterToggleBtn.textContent = isHidden ? "지역 필터 ▾" : "지역 필터 ▴";
+      });
     }
 
     document.getElementById("school-search-input").addEventListener("input", () => {
@@ -3670,7 +3798,9 @@
         if (dd) dd.classList.add("hidden");
         return;
       }
-      schoolSearchDebounce = setTimeout(() => runUnifiedSchoolSearch(false), 380);
+      // schools_index.json 로드 완료 시 지연 거의 없이(80ms) 즉시 필터링
+      const delay = Array.isArray(schoolsIndexCache) ? 80 : 380;
+      schoolSearchDebounce = setTimeout(() => runUnifiedSchoolSearch(false), delay);
     });
     document.getElementById("school-search-input").addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
@@ -4219,6 +4349,8 @@
 
       renderManualResult();
       renderAll(true);
+      // 백그라운드에서 전국 학교 인덱스(schools_index.json) 1회 비동기 로드
+      loadSchoolsIndex();
     });
 
     // --- 2안 · 미드나잇 오로라 실크 3D 파동 인트로 (16개 레이어 · 끊김 없는 전환) ---
