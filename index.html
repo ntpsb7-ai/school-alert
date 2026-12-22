@@ -14,7 +14,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     body {
       font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
@@ -805,190 +804,12 @@
           </div>
         </div>
 
-        <!-- Initial 2-Card Mode Chooser Screen -->
-        <div id="checklist-mode-chooser" class="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <button id="btn-choose-auto" type="button" class="group text-left bg-white rounded-3xl border border-slate-200/80 hover:border-[#2563EB] p-6 sm:p-7 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-5">
-            <div class="space-y-3">
-              <div class="w-13 h-13 rounded-2xl bg-blue-50 text-[#2563EB] group-hover:bg-[#2563EB] group-hover:text-white flex items-center justify-center transition">
-                <i data-lucide="file-search" class="w-7 h-7"></i>
-              </div>
-              <div>
-                <h2 class="text-xl font-extrabold text-[#0F2544] group-hover:text-[#2563EB] transition">자동 검토 (PDF 업로드)</h2>
-                <p class="text-base text-slate-600 mt-1.5 leading-relaxed">
-                  시공사가 제출한 안전성평가서(PDF/TXT)를 올려 누락 서류와 6대 안전대책을 자동 판별합니다.
-                </p>
-              </div>
-            </div>
-            <div class="inline-flex items-center gap-1.5 text-sm font-bold text-[#2563EB]">
-              <span>자동 검토 시작하기</span>
-              <span>→</span>
-            </div>
-          </button>
-
-          <button id="btn-choose-manual" type="button" class="group text-left bg-white rounded-3xl border border-slate-200/80 hover:border-[#0F2544] p-6 sm:p-7 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-5">
-            <div class="space-y-3">
-              <div class="w-13 h-13 rounded-2xl bg-slate-100 text-[#0F2544] group-hover:bg-[#0F2544] group-hover:text-white flex items-center justify-center transition">
-                <i data-lucide="clipboard-check" class="w-7 h-7"></i>
-              </div>
-              <div>
-                <h2 class="text-xl font-extrabold text-[#0F2544] transition">직접 체크 검토</h2>
-                <p class="text-base text-slate-600 mt-1.5 leading-relaxed">
-                  서류와 현장을 직접 확인하며 필수 별지 서류와 6대 안전대책을 항목별로 체크합니다.
-                </p>
-              </div>
-            </div>
-            <div class="inline-flex items-center gap-1.5 text-sm font-bold text-[#0F2544]">
-              <span>직접 체크 시작하기</span>
-              <span>→</span>
-            </div>
-          </button>
-        </div>
-
-        <!-- Mode Top Navigation Bar (Shown only inside Auto or Manual screen) -->
-        <div id="checklist-mode-topbar" class="hidden flex flex-wrap items-center justify-between gap-2">
-          <button id="btn-back-to-chooser" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-bold text-slate-700 bg-white border border-slate-200/80 hover:bg-slate-50 shadow-xs transition">
-            <span>← 검토 방식 다시 선택</span>
-          </button>
-          <button id="btn-switch-opposite-mode" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-bold text-[#2563EB] bg-blue-50 border border-blue-200/80 hover:bg-blue-100 transition">
-            <span id="switch-opposite-mode-label">직접 체크 검토로 전환</span>
-          </button>
-        </div>
-
-        <!-- Dedicated Screen A: Side-by-Side Visual Comparison Viewer (MOE 2024.11.) -->
-        <div id="checklist-screen-auto" class="hidden bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-5">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
-                <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#2563EB] text-white text-sm font-bold">1</span>
-                <span>서류 비교 뷰어 · 교육부 안내서(2024.11.) 좌·우 대조</span>
-              </h2>
-              <p class="text-sm text-slate-600 mt-1">
-                좌측의 교육부 기준 서식·필수 첨부파일 안내와 우측에 올린 시공사 제출 PDF를 나란히 보며 직접 비교하세요.
-              </p>
-            </div>
-            <span class="px-3 py-1 rounded-full text-sm font-semibold bg-blue-50 text-[#2563EB] border border-blue-200/80">
-              브라우저 로컬 열람 · 서버 미전송
-            </span>
-          </div>
-
-          <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-            <input id="doc-review-file" type="file" accept=".pdf,.txt,application/pdf,text/plain" class="block flex-1 text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-[#2563EB] hover:file:bg-blue-100 border border-slate-200 rounded-2xl p-2" />
-            <span id="doc-review-meta" class="text-sm font-semibold text-slate-500 tabular-nums shrink-0">PDF 파일을 선택해 주세요</span>
-          </div>
-
-          <!-- Form 1~9 Selection Tab Bar -->
-          <div class="space-y-2 pt-3 border-t border-slate-200/80">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-sm font-bold text-slate-800">좌측 기준 서식 선택 (별지 제1호 ~ 제9호)</span>
-              <span class="text-sm text-slate-500">별지를 선택하면 좌측 기준 서식과 필수 첨부파일이 전환됩니다</span>
-            </div>
-            <div id="moe-form-tabs" class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2"></div>
-          </div>
-
-          <!-- Split-Screen 1:1 Visual Comparison -->
-          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <!-- LEFT PANEL: MOE Reference Form & Required Attachments -->
-            <div id="moe-left-panel" class="xl:col-span-6 rounded-3xl border border-blue-200/90 bg-[#F8FAFF] p-4 sm:p-5 space-y-4">
-              <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-blue-200/70">
-                <div>
-                  <div class="text-sm font-bold text-[#2563EB]">기준 서류 · 교육부 안내서 (2024.11.)</div>
-                  <h3 id="moe-left-form-title" class="text-lg font-extrabold text-slate-900 mt-0.5">별지 제1호서식</h3>
-                </div>
-                <span id="moe-left-guide-page" class="px-3 py-1 rounded-full text-sm font-bold bg-white text-blue-800 border border-blue-200 tabular-nums">안내서 p.140</span>
-              </div>
-
-              <!-- Reference Image + Attachment Example Switcher -->
-              <div id="moe-left-img-wrap" class="hidden rounded-2xl overflow-hidden border border-blue-200 bg-white p-2.5 space-y-2">
-                <div id="moe-left-img-tabs" class="flex flex-wrap gap-1.5"></div>
-                <img id="moe-left-form-img" src="" alt="교육부 기준 서식" class="w-full h-auto rounded-xl object-contain" />
-              </div>
-
-              <!-- Structured Official Form Guide: Required Fields -->
-              <div class="rounded-2xl bg-white border border-slate-200/90 p-4 space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                    <i data-lucide="file-check-2" class="w-4 h-4 text-[#2563EB]"></i>
-                    <span>필수 기재란 안내</span>
-                  </div>
-                  <span id="moe-left-fields-count" class="text-sm font-semibold text-slate-500 tabular-nums"></span>
-                </div>
-                <div id="moe-left-fields" class="space-y-2"></div>
-              </div>
-
-              <!-- Structured Official Form Guide: Required Attachments -->
-              <div class="rounded-2xl bg-white border border-slate-200/90 p-4 space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                    <i data-lucide="paperclip" class="w-4 h-4 text-[#2563EB]"></i>
-                    <span>관련 필수 첨부파일 목록 (구비서류)</span>
-                  </div>
-                  <span id="moe-left-attach-count" class="text-sm font-semibold text-slate-500 tabular-nums"></span>
-                </div>
-                <div id="moe-left-attachments" class="space-y-2"></div>
-              </div>
-            </div>
-
-            <!-- RIGHT PANEL: Contractor Submitted PDF Dedicated Viewer -->
-            <div id="moe-right-panel" class="xl:col-span-6 rounded-3xl border border-slate-200/90 bg-slate-50/70 p-4 sm:p-5 space-y-4">
-              <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200/80">
-                <div>
-                  <div class="text-sm font-bold text-slate-600">시공사 제출 서류 · PDF 뷰어</div>
-                  <h3 id="moe-right-viewer-title" class="text-lg font-extrabold text-slate-900 mt-0.5">제출 PDF 직접 확인</h3>
-                </div>
-                <span id="moe-right-file-badge" class="px-3 py-1 rounded-full text-sm font-bold bg-white border border-slate-200 text-slate-600 tabular-nums">파일 대기 중</span>
-              </div>
-
-              <!-- Pagination & Direct Page Jump Bar -->
-              <div class="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-slate-200 px-3 py-2.5">
-                <div class="flex items-center gap-2">
-                  <button id="btn-pdf-prev" type="button" disabled class="px-3 py-1.5 rounded-xl text-sm font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition">
-                    ◀ 이전 쪽
-                  </button>
-                  <span id="pdf-page-indicator" class="px-2.5 py-1 text-sm font-extrabold text-slate-900 tabular-nums">0 / 0쪽</span>
-                  <button id="btn-pdf-next" type="button" disabled class="px-3 py-1.5 rounded-xl text-sm font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition">
-                    다음 쪽 ▶
-                  </button>
-                </div>
-                <div class="flex items-center gap-1.5">
-                  <label for="pdf-page-jump-input" class="text-sm font-semibold text-slate-600">바로 이동</label>
-                  <input id="pdf-page-jump-input" type="number" min="1" placeholder="쪽수" disabled class="w-20 text-sm text-center font-semibold bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-40 tabular-nums" />
-                  <button id="btn-pdf-page-jump" type="button" disabled class="px-3 py-1.5 rounded-xl text-sm font-semibold bg-[#0F2544] text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition">
-                    이동
-                  </button>
-                </div>
-              </div>
-
-              <!-- Empty State (before PDF upload) -->
-              <div id="pdf-empty-placeholder" class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center space-y-2">
-                <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-50 text-[#2563EB] mx-auto">
-                  <i data-lucide="file-up" class="w-6 h-6"></i>
-                </div>
-                <div class="text-base font-bold text-slate-800">시공사 제출 PDF를 선택해 주세요</div>
-                <p class="text-sm text-slate-500">
-                  파일을 올리면 1쪽부터 깨끗하게 표시되며, 위 버튼으로 자유롭게 넘겨보며 좌측 기준 서식과 비교할 수 있습니다.
-                </p>
-              </div>
-
-              <!-- PDF.js Canvas Container -->
-              <div id="pdf-canvas-wrap" class="hidden relative rounded-2xl border border-slate-200 bg-white overflow-hidden min-h-[420px] flex items-center justify-center p-2">
-                <canvas id="pdf-viewer-canvas" class="max-w-full h-auto block"></canvas>
-              </div>
-
-              <!-- TXT Preview Container (when .txt file uploaded) -->
-              <div id="txt-preview-box" class="hidden rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
-                <div class="text-sm font-bold text-slate-700">업로드 텍스트 보기</div>
-                <pre id="txt-preview-content" class="text-sm text-slate-800 whitespace-pre-wrap break-words max-h-[520px] overflow-y-auto leading-relaxed font-sans"></pre>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Dedicated Screen B: Direct Manual Check Review -->
-        <div id="checklist-screen-manual" class="hidden space-y-4">
+        <!-- 서류 검토 (필수 별지 서류 · 6대 안전대책 체크) -->
+        <div id="checklist-screen-manual" class="space-y-4">
           <div class="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-4">
             <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
               <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#2563EB] text-white text-sm font-bold tabular-nums">1</span>
-              <span>필수 별지 서류 체크 &amp; 통합 판정</span>
+              <span>서류 검토 · 필수 별지 서류 체크 &amp; 통합 판정</span>
             </h2>
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               <div id="manual-doc-checklist-container" class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
@@ -1016,8 +837,8 @@
           </div>
         </div>
 
-        <!-- School Official Document Processing (Shown in both Auto and Manual screens) -->
-        <div id="checklist-official-docs-section" class="hidden bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-3.5">
+        <!-- School Official Document Processing -->
+        <div id="checklist-official-docs-section" class="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm space-y-3.5">
           <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2.5">
             <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#0F2544] text-white text-sm font-bold">공문</span>
             <span>학교 공문 처리 (별지 제10·11·15호 공문 자동 생성)</span>
@@ -1057,7 +878,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-2xl bg-indigo-50/80 border border-indigo-200/80 text-indigo-950">
               <div class="flex flex-wrap items-center gap-2.5">
                 <span class="px-3 py-0.5 rounded-full text-sm font-bold bg-[#2563EB] text-white shrink-0">인쇄 · PDF</span>
-                <span><strong>별지 제10~14호 보완조치 요청서 초안 출력</strong> (별지 1~9호 1:1 누락 체크 항목 자동 반영)</span>
+                <span><strong>별지 제10~14호 보완조치 요청서 초안 출력</strong> (서류 검토 미체크 항목 자동 반영)</span>
               </div>
               <button id="btn-print-supplement-draft" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-sm font-bold bg-[#2563EB] text-white hover:bg-blue-700 shrink-0 transition">
                 <i data-lucide="printer" class="w-4 h-4"></i>
@@ -1135,10 +956,6 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <script>
-    if (window.pdfjsLib) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-    }
-
     // --- Fallback Initial Dataset ---
     const INITIAL_DATA = {
       lastSync: "2026-12-01 03:00 KST",
@@ -2881,13 +2698,6 @@
       });
     }
 
-    let checklistViewMode = "select"; // "select" | "auto" | "manual"
-    let lastAutoMissingDocs = null;
-    let lastAutoMissingSafety = null;
-    let lastAutoMissingFields = null;
-    let lastAutoMissingAttachments = null;
-    let lastAutoCrossSiteWarnings = null;
-
     function openOfficialDocModal(docType) {
       const school = getCurrentSchool();
       const site = getSelectedSite();
@@ -2895,25 +2705,12 @@
       const siteName = site ? site.name : "인접 건설공사 현장";
       const siteDist = site ? site.distanceM : null;
 
-      let missingDocs;
-      let missingSafety;
-      let missingFields = [];
-      let missingAttachments = [];
-      let crossSiteWarnings = [];
-      if (checklistViewMode === "auto" && lastAutoMissingDocs !== null) {
-        missingDocs = lastAutoMissingDocs;
-        missingSafety = lastAutoMissingSafety || [];
-        missingFields = lastAutoMissingFields || [];
-        missingAttachments = lastAutoMissingAttachments || [];
-        crossSiteWarnings = lastAutoCrossSiteWarnings || [];
-      } else {
-        missingDocs = MANUAL_REVIEW_DOCS
-          .filter(doc => doc.required && !docPrepared[`${siteKeyPrefix}_${doc.id}`])
-          .map(d => `${d.formNo} ${d.title}`);
-        missingSafety = CHECKLIST_TEMPLATE
-          .filter(item => !checkedItems[`${siteKeyPrefix}_${item.id}`])
-          .map(m => m.shortTitle.replace(/^\d+\.\s*/, ""));
-      }
+      const missingDocs = MANUAL_REVIEW_DOCS
+        .filter(doc => doc.required && !docPrepared[`${siteKeyPrefix}_${doc.id}`])
+        .map(d => `${d.formNo} ${d.title}`);
+      const missingSafety = CHECKLIST_TEMPLATE
+        .filter(item => !checkedItems[`${siteKeyPrefix}_${item.id}`])
+        .map(m => m.shortTitle.replace(/^\d+\.\s*/, ""));
 
       const titles = {
         form10: "별지 제10호 검토 결과 통보 공문 (정상 시)",
@@ -2927,45 +2724,11 @@
         distanceM: siteDist,
         missingDocs,
         missingSafety,
-        missingFields,
-        missingAttachments,
-        crossSiteWarnings
+        missingFields: [],
+        missingAttachments: [],
+        crossSiteWarnings: []
       });
       document.getElementById("official-doc-modal").classList.remove("hidden");
-    }
-
-    function setChecklistViewMode(mode) {
-      checklistViewMode = mode;
-      const chooser = document.getElementById("checklist-mode-chooser");
-      const topbar = document.getElementById("checklist-mode-topbar");
-      const screenAuto = document.getElementById("checklist-screen-auto");
-      const screenManual = document.getElementById("checklist-screen-manual");
-      const officialSection = document.getElementById("checklist-official-docs-section");
-      const oppositeLabel = document.getElementById("switch-opposite-mode-label");
-
-      if (mode === "select") {
-        chooser.classList.remove("hidden");
-        topbar.classList.add("hidden");
-        screenAuto.classList.add("hidden");
-        screenManual.classList.add("hidden");
-        officialSection.classList.add("hidden");
-      } else if (mode === "auto") {
-        chooser.classList.add("hidden");
-        topbar.classList.remove("hidden");
-        screenAuto.classList.remove("hidden");
-        screenManual.classList.add("hidden");
-        officialSection.classList.remove("hidden");
-        oppositeLabel.textContent = "직접 체크 검토로 전환 →";
-        selectMoeFormTab(autoReviewState.activeFormNum || 1);
-      } else {
-        chooser.classList.add("hidden");
-        topbar.classList.remove("hidden");
-        screenAuto.classList.add("hidden");
-        screenManual.classList.remove("hidden");
-        officialSection.classList.remove("hidden");
-        oppositeLabel.textContent = "자동 검토 (PDF 업로드)로 전환 →";
-      }
-      if (window.lucide) lucide.createIcons();
     }
 
     function renderChecklistAndDocs() {
@@ -3140,491 +2903,6 @@
       }
     }
 
-    // --- 교육부 「교육시설 안전성평가 안내서(2024.11.)」 별지 제1호~제9호 기준 스펙 ---
-    const MOE_FORMS_SPEC = [
-      {
-        num: 1,
-        formNo: "별지 제1호",
-        shortTitle: "결과보고서",
-        title: "안전성평가 결과보고서",
-        guidePage: "p.140",
-        optional: false,
-        imgPath: "./assets/moe_forms/form_1.jpg",
-        refImages: [
-          { label: "기준 서식 (p.140)", path: "./assets/moe_forms/form_1.jpg" }
-        ],
-        titleKeywords: ["안전성평가 결과보고서", "결과보고서"],
-        requiredFields: [
-          { id: "f1_type", label: "신규/변경 구분", keywords: ["신규", "변경"] },
-          { id: "f1_bizno", label: "사업장관리번호 · 팩스번호", keywords: ["사업장관리번호", "사업개시번호", "팩스"] },
-          { id: "f1_law", label: "다른 법률 적용사항", keywords: ["다른 법률", "교육환경평가", "유해위험방지계획서", "안전관리계획서"] },
-          { id: "f1_recv", label: "수신처(학교장 · 교육장 병기)", keywords: ["교육장", "학교장", "귀하"] },
-          { id: "f1_privacy", label: "개인정보 수집·이용 동의서", keywords: ["개인정보", "동의함", "동의하십니까"] }
-        ],
-        requiredAttachments: [
-          { id: "a1_report", label: "안전성평가서 본문(별지 제2~9호)", guideRef: "p.140", keywords: ["안전성평가서", "세부항목별", "별지 제2호", "별지 제3호"] },
-          { id: "a1_proof", label: "구비서류(평가 결과를 증명할 수 있는 서류·사진 등)", guideRef: "p.140", keywords: ["구비서류", "증명", "붙임", "사진"] },
-          { id: "a1_sign", label: "대표자 · 안전성평가자 서명·날인", guideRef: "p.140", keywords: ["서명", "날인", "신청인", "대표", "(인)"] }
-        ]
-      },
-      {
-        num: 2,
-        formNo: "별지 제2호",
-        shortTitle: "세부항목 평가서",
-        title: "세부항목별 안전성평가서",
-        guidePage: "p.141",
-        optional: false,
-        imgPath: "./assets/moe_forms/form_2.jpg",
-        refImages: [
-          { label: "기준 서식 (p.141)", path: "./assets/moe_forms/form_2.jpg" }
-        ],
-        titleKeywords: ["세부항목별 안전성평가서", "세부항목별 평가서"],
-        requiredFields: [
-          { id: "f2_table", label: "4대 분류 12개 세부항목 표", keywords: ["일반사항", "지반안전", "화재안전", "통학로", "세부항목"] },
-          { id: "f2_plan", label: "안전작업계획서 · 현황작성 여부(○)", keywords: ["안전작업계획서", "현황작성", "작성 여부", "○", "O"] },
-          { id: "f2_etc", label: "기타사항 기재", keywords: ["기타", "특이사항", "비고"] }
-        ],
-        requiredAttachments: [
-          { id: "a2_link", label: "세부항목별 안전작업계획서 · 현황서 연계", guideRef: "p.141", keywords: ["안전작업계획서", "현황 분석서", "공사개요서", "계획서"] }
-        ]
-      },
-      {
-        num: 3,
-        formNo: "별지 제3호",
-        shortTitle: "계획·현황분석서",
-        title: "안전성평가 계획 및 현황 분석서",
-        guidePage: "p.36~42",
-        optional: false,
-        imgPath: "./assets/moe_forms/form_3.jpg",
-        refImages: [
-          { label: "기준 서식 (p.36)", path: "./assets/moe_forms/form_3.jpg" },
-          { label: "자격증·재직증명서 (p.37)", path: "./assets/moe_forms/form_3_att_1.jpg" },
-          { label: "이격거리 배치도 (p.39)", path: "./assets/moe_forms/form_3_att_2.jpg" },
-          { label: "손상 위치도 (p.41)", path: "./assets/moe_forms/form_3_att_3.jpg" }
-        ],
-        titleKeywords: ["안전성평가 계획 및 현황 분석서", "현황 분석서", "실시 계획"],
-        requiredFields: [
-          { id: "f3_sched", label: "실시 일정 · 평가자 자격사항", keywords: ["실시 일정", "실시자", "자격사항", "기술사", "특급기술자"] },
-          { id: "f3_basic", label: "학교 기본현황(정·후문 도로폭·인도폭·안전울타리)", keywords: ["도로 폭", "도로폭", "인도 폭", "인도폭", "안전울타리", "정문"] },
-          { id: "f3_confirm", label: "교육시설 담당자 확인(행정실장·시설주무관 서명/날인)", keywords: ["담당자 확인", "행정실장", "시설주무관", "교육시설 담당자"] },
-          { id: "f3_users", label: "교육시설이용자 특성 파악표(학생 수·특수학급·교직원·스쿨버스/도보 비율)", keywords: ["이용자 특성", "특수학급", "스쿨버스", "도보", "교직원"] }
-        ],
-        requiredAttachments: [
-          { id: "a3_cert", label: "건설기술자 자격증 사본", guideRef: "p.37", keywords: ["자격증", "기술자격", "건설기술인", "기술사"] },
-          { id: "a3_emp", label: "재직증명서 · 경력증명서", guideRef: "p.37", keywords: ["재직증명서", "경력증명서", "재직"] },
-          { id: "a3_layout", label: "이격거리 · 고저차 명기 배치도", guideRef: "p.39", keywords: ["고저차", "이격거리", "배치도"] },
-          { id: "a3_photo", label: "도로·인도 현황 및 손상 위치도·사진대지", guideRef: "p.40~42", keywords: ["사진대지", "손상", "균열", "위치도", "현황조사"] }
-        ]
-      },
-      {
-        num: 4,
-        formNo: "별지 제4호",
-        shortTitle: "공사개요서",
-        title: "공사개요서",
-        guidePage: "p.44~49",
-        optional: false,
-        imgPath: "./assets/moe_forms/form_4.jpg",
-        refImages: [
-          { label: "기준 서식 (p.44)", path: "./assets/moe_forms/form_4.jpg" },
-          { label: "현장위치도·배치도 (p.45)", path: "./assets/moe_forms/form_4_att_1.jpg" }
-        ],
-        titleKeywords: ["공사개요서", "공사 개요서"],
-        requiredFields: [
-          { id: "f4_corp", label: "법인등록번호 · 본사 소재지", keywords: ["법인등록번호", "본사", "소재지"] },
-          { id: "f4_party", label: "발주자 · 설계자 · 감리자(연락처)", keywords: ["발주자", "설계자", "감리자"] },
-          { id: "f4_info", label: "공사금액 · 실착공예정일 · 사업승인일 · 대지/건축면적", keywords: ["공사금액", "착공", "대지면적", "건축면적", "승인일"] }
-        ],
-        requiredAttachments: [
-          { id: "a4_loc", label: "현장위치도 · 배치도", guideRef: "p.45", keywords: ["위치도", "배치도", "현장위치"] },
-          { id: "a4_draw", label: "설계도면(배치·평면·입면·단면도)", guideRef: "p.46~47", keywords: ["설계도면", "평면도", "입면도", "단면도"] },
-          { id: "a4_sched", label: "전체 예정공정표", guideRef: "p.48", keywords: ["예정공정표", "공정표"] },
-          { id: "a4_org", label: "안전관리조직표", guideRef: "p.49", keywords: ["안전관리조직", "조직표", "안전조직"] }
-        ]
-      },
-      {
-        num: 5,
-        formNo: "별지 제5호",
-        shortTitle: "지반안전(굴착)",
-        title: "굴착 영향 조사서 및 지반안전 계획서",
-        guidePage: "p.50~72",
-        optional: true,
-        imgPath: "./assets/moe_forms/form_5.jpg",
-        refImages: [
-          { label: "기준 서식 (p.50)", path: "./assets/moe_forms/form_5.jpg" },
-          { label: "지하매설물 현황도 (p.51)", path: "./assets/moe_forms/form_5_att_1.jpg" }
-        ],
-        titleKeywords: ["굴착", "지반안전", "지하매설물"],
-        requiredFields: [
-          { id: "f5_util", label: "지하매설물 담당부서 · 연락처", keywords: ["매설물", "지하매설", "상수도", "가스관", "담당부서"] },
-          { id: "f5_adj", label: "인접 건물 현황표", keywords: ["인접 건물", "인접건물", "인접 건축물"] },
-          { id: "f5_disp", label: "예상 최대변위량(침하영향거리·학교경계 침하량·수평변위량)", keywords: ["변위량", "침하량", "수평변위", "침하영향거리", "계측"] },
-          { id: "f5_drain", label: "배수관리(집수정 · 침사지)", keywords: ["집수정", "침사지", "배수관리", "배수"] }
-        ],
-        requiredAttachments: [
-          { id: "a5_util", label: "지하매설물 현황도 · 철거확인서", guideRef: "p.51~52", keywords: ["매설물 현황도", "지하매설물", "철거확인서"] },
-          { id: "a5_soil", label: "지반조사보고서", guideRef: "p.54", keywords: ["지반조사", "시추", "지반조사보고서"] },
-          { id: "a5_shor", label: "기술사 날인 흙막이 구조계산서 · 도면", guideRef: "p.72", keywords: ["흙막이", "구조계산서", "가시설", "토목구조기술사", "지반기술사"] }
-        ]
-      },
-      {
-        num: 6,
-        formNo: "별지 제6호",
-        shortTitle: "해체공사",
-        title: "해체공사 영향 조사서 및 안전 계획서",
-        guidePage: "p.75~87",
-        optional: true,
-        imgPath: "./assets/moe_forms/form_6.jpg",
-        refImages: [
-          { label: "기준 서식 (p.75)", path: "./assets/moe_forms/form_6.jpg" },
-          { label: "해체계획서 예시 (p.76)", path: "./assets/moe_forms/form_6_att_1.jpg" }
-        ],
-        titleKeywords: ["해체공사", "해체 영향", "철거"],
-        requiredFields: [
-          { id: "f6_supp", label: "보강방법(하부 잭서포트 등)", keywords: ["잭서포트", "보강방법", "동바리", "보강"] },
-          { id: "f6_seq", label: "세부 해체순서", keywords: ["해체순서", "해체 순서", "철거순서"] },
-          { id: "f6_waste", label: "폐기물 적치 · 반출 관리", keywords: ["폐기물", "적치", "반출"] },
-          { id: "f6_equip", label: "해체장비 제원", keywords: ["해체장비", "장비 제원", "굴삭기", "압쇄기"] }
-        ],
-        requiredAttachments: [
-          { id: "a6_plan", label: "건축사·기술사 날인 해체계획서", guideRef: "p.76~77", keywords: ["해체계획서", "건축사", "기술사"] },
-          { id: "a6_struct", label: "구조안전성 검토보고서", guideRef: "p.80", keywords: ["구조안전성", "구조검토"] },
-          { id: "a6_asb", label: "석면 사전조사 결과보고서 원본", guideRef: "p.82", keywords: ["석면", "사전조사"] },
-          { id: "a6_flow", label: "폐기물 반출 흐름도 · 장비 제원표", guideRef: "p.86~87", keywords: ["반출", "제원표", "폐기물"] }
-        ]
-      },
-      {
-        num: 7,
-        formNo: "별지 제7호",
-        shortTitle: "가설·주변안전",
-        title: "가설공사 · 주변안전시설 및 악천후 계획서",
-        guidePage: "p.89~106",
-        optional: false,
-        imgPath: "./assets/moe_forms/form_7.jpg",
-        refImages: [
-          { label: "기준 서식 (p.89)", path: "./assets/moe_forms/form_7.jpg" },
-          { label: "가설공사 조립도 (p.90)", path: "./assets/moe_forms/form_7_att_1.jpg" }
-        ],
-        titleKeywords: ["가설공사", "주변안전시설", "가설·화재"],
-        requiredFields: [
-          { id: "f7_temp", label: "가설공사 현황 정형표(규격 · 설치기간)", keywords: ["가설울타리", "가설공사", "방진망", "낙하물방지망", "비계", "설치기간"] },
-          { id: "f7_weather", label: "악천후 작업중지 기준(풍속·강우·강설)", keywords: ["악천후", "작업중지", "풍속", "강우", "태풍", "10m/s"] },
-          { id: "f7_gate", label: "공휴일 · 야간 출입문 통제", keywords: ["출입문", "야간", "공휴일", "통제", "시건"] },
-          { id: "f7_flood", label: "가배수로 · 집수정 수방대책", keywords: ["가배수로", "집수정", "수방대책", "우천"] }
-        ],
-        requiredAttachments: [
-          { id: "a7_assy", label: "가설공사 종별 조립도", guideRef: "p.90", keywords: ["조립도", "가설공사", "상세도"] },
-          { id: "a7_kcs", label: "구조검토 보고서 / KCS 표준시방서", guideRef: "p.97~98", keywords: ["구조검토", "KCS", "표준시방서"] },
-          { id: "a7_crane", label: "타워크레인 · 양중장비 배치도", guideRef: "p.103", keywords: ["타워크레인", "크레인", "양중", "배치도"] },
-          { id: "a7_drain", label: "가배수로 설치현황도", guideRef: "p.106", keywords: ["가배수로", "배수계획", "설치현황도"] }
-        ]
-      },
-      {
-        num: 8,
-        formNo: "별지 제8호",
-        shortTitle: "화재·비상대응",
-        title: "화재안전 및 비상대응 계획서",
-        guidePage: "p.107~126",
-        optional: false,
-        imgPath: "./assets/moe_forms/form_8.jpg",
-        refImages: [
-          { label: "기준 서식 (p.107)", path: "./assets/moe_forms/form_8.jpg" },
-          { label: "위험물 현황표 (p.108)", path: "./assets/moe_forms/form_8_att_1.jpg" }
-        ],
-        titleKeywords: ["화재안전", "화재 예방", "비상연락망"],
-        requiredFields: [
-          { id: "f8_haz", label: "위험물(고압산소·LPG·유류)·가연성 자재 사용 현황표", keywords: ["위험물", "가연성", "LPG", "산소", "유류", "단열재"] },
-          { id: "f8_hot", label: "화기작업 허가 · 화재감시자 배치", keywords: ["화기작업", "화재감시자", "용접", "불티", "소화기"] },
-          { id: "f8_emg", label: "비상연락망(발주자·인허가기관·감리자·교육청 포함)", keywords: ["비상연락망", "교육청", "소방서", "감리자", "인허가"] }
-        ],
-        requiredAttachments: [
-          { id: "a8_mat", label: "위험물·가연성 자재 현황표 및 안전대책", guideRef: "p.108", keywords: ["위험물", "가연성", "현황표", "안전대책"] },
-          { id: "a8_store", label: "위험물 저장소 배치계획", guideRef: "p.118", keywords: ["저장소", "보관소", "배치계획"] },
-          { id: "a8_org", label: "내·외부 비상연락망·동원조직·복구장비 보유량표", guideRef: "p.121~126", keywords: ["비상연락망", "동원조직", "복구장비", "비상대응"] }
-        ]
-      },
-      {
-        num: 9,
-        formNo: "별지 제9호",
-        shortTitle: "통학로·교통안전",
-        title: "통학로 안전 확보 계획서",
-        guidePage: "p.127~137",
-        optional: false,
-        imgPath: "./assets/moe_forms/form_9.jpg",
-        refImages: [
-          { label: "기준 서식 (p.127)", path: "./assets/moe_forms/form_9.jpg" },
-          { label: "통학로 현황도 (p.128)", path: "./assets/moe_forms/form_9_att_1.jpg" }
-        ],
-        titleKeywords: ["통학로 안전", "통학로", "공사차량"],
-        requiredFields: [
-          { id: "f9_time", label: "등·하교 시간대 공사차량 통제", keywords: ["등하교", "등·하교", "통제", "운행제한", "08:00"] },
-          { id: "f9_flag", label: "전담 신호수 배치", keywords: ["신호수", "유도원", "교통유도"] },
-          { id: "f9_park", label: "근로자 차량 주차 · 통행 관리", keywords: ["근로자 차량", "주차", "통행"] },
-          { id: "f9_load", label: "적재물 · 장비 관리", keywords: ["적재물", "자재 적치", "장비 관리", "낙하"] },
-          { id: "f9_road", label: "도로 · 보도 점용 관리", keywords: ["도로점용", "도로 점용", "보도 점용", "점용허가"] },
-          { id: "f9_gate", label: "주·부출입구 규격 · 과속방지턱 · 경광등 수량/기간표", keywords: ["출입구", "과속방지턱", "경광등", "반사경", "보행자 통로"] }
-        ],
-        requiredAttachments: [
-          { id: "a9_map", label: "통학로 현황도 · 가포장 계획", guideRef: "p.128", keywords: ["통학로 현황도", "가포장", "보행통로"] },
-          { id: "a9_sched", label: "진출입로 · 공사차량 운행시간표", guideRef: "p.133", keywords: ["진출입로", "운행시간표", "차량 동선"] },
-          { id: "a9_perm", label: "도로점용 허가 · 안전시설물 설치 현황도", guideRef: "p.134~137", keywords: ["도로점용", "안전시설물", "설치 현황도", "허가증"] }
-        ]
-      }
-    ];
-
-    const autoReviewState = {
-      fileName: "",
-      isTxtMode: false,
-      pdfDoc: null,
-      totalPages: 0,
-      txtPages: [],
-      activeFormNum: 1,
-      currentPdfPage: 1,
-      renderTask: null
-    };
-
-    async function loadContractorFile(file) {
-      const emptyEl = document.getElementById("pdf-empty-placeholder");
-      const metaEl = document.getElementById("doc-review-meta");
-      const badgeEl = document.getElementById("moe-right-file-badge");
-      const titleEl = document.getElementById("moe-right-viewer-title");
-
-      if (file.name.toLowerCase().endsWith(".txt") || file.type === "text/plain") {
-        const raw = await file.text();
-        const chunks = raw.split(/\f/).map(s => s.trim()).filter(Boolean);
-        autoReviewState.fileName = file.name;
-        autoReviewState.isTxtMode = true;
-        autoReviewState.pdfDoc = null;
-        autoReviewState.txtPages = chunks.length > 0 ? chunks : [raw];
-        autoReviewState.totalPages = autoReviewState.txtPages.length;
-        autoReviewState.currentPdfPage = 1;
-      } else {
-        if (!window.pdfjsLib) {
-          throw new Error("PDF 뷰어 라이브러리를 불러오지 못했습니다.");
-        }
-        const buffer = await file.arrayBuffer();
-        const pdfDoc = await pdfjsLib.getDocument({
-          data: buffer,
-          cMapUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/",
-          cMapPacked: true,
-          standardFontDataUrl: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/"
-        }).promise;
-        autoReviewState.fileName = file.name;
-        autoReviewState.isTxtMode = false;
-        autoReviewState.pdfDoc = pdfDoc;
-        autoReviewState.txtPages = [];
-        autoReviewState.totalPages = pdfDoc.numPages;
-        autoReviewState.currentPdfPage = 1;
-      }
-
-      if (emptyEl) emptyEl.classList.add("hidden");
-      if (metaEl) metaEl.textContent = `${file.name} (총 ${autoReviewState.totalPages}쪽)`;
-      if (badgeEl) {
-        badgeEl.textContent = `총 ${autoReviewState.totalPages}쪽`;
-        badgeEl.className = "px-3 py-1 rounded-full text-sm font-bold bg-blue-100 text-blue-800 tabular-nums";
-      }
-      if (titleEl) titleEl.textContent = file.name;
-
-      const jumpInput = document.getElementById("pdf-page-jump-input");
-      const jumpBtn = document.getElementById("btn-pdf-page-jump");
-      if (jumpInput) {
-        jumpInput.disabled = false;
-        jumpInput.max = String(autoReviewState.totalPages);
-        jumpInput.value = "1";
-      }
-      if (jumpBtn) jumpBtn.disabled = false;
-
-      await renderPdfPageToCanvas(1);
-    }
-
-    async function renderPdfPageToCanvas(pageNum) {
-      const emptyEl = document.getElementById("pdf-empty-placeholder");
-      const canvasWrap = document.getElementById("pdf-canvas-wrap");
-      const canvas = document.getElementById("pdf-viewer-canvas");
-      const txtBox = document.getElementById("txt-preview-box");
-      const txtContent = document.getElementById("txt-preview-content");
-      const indicator = document.getElementById("pdf-page-indicator");
-      const btnPrev = document.getElementById("btn-pdf-prev");
-      const btnNext = document.getElementById("btn-pdf-next");
-      const jumpInput = document.getElementById("pdf-page-jump-input");
-
-      const total = autoReviewState.totalPages;
-      if (total <= 0) {
-        indicator.textContent = "0 / 0쪽";
-        btnPrev.disabled = true;
-        btnNext.disabled = true;
-        return;
-      }
-
-      const safePage = Math.max(1, Math.min(total, pageNum || 1));
-      autoReviewState.currentPdfPage = safePage;
-
-      indicator.textContent = `${safePage} / ${total}쪽`;
-      btnPrev.disabled = safePage <= 1;
-      btnNext.disabled = safePage >= total;
-      if (jumpInput) jumpInput.value = String(safePage);
-      if (emptyEl) emptyEl.classList.add("hidden");
-
-      if (autoReviewState.isTxtMode) {
-        canvasWrap.classList.add("hidden");
-        txtBox.classList.remove("hidden");
-        txtContent.textContent = autoReviewState.txtPages[safePage - 1] || "(내용 없음)";
-        return;
-      }
-
-      txtBox.classList.add("hidden");
-      canvasWrap.classList.remove("hidden");
-
-      if (!autoReviewState.pdfDoc) return;
-      try {
-        if (autoReviewState.renderTask) {
-          try { autoReviewState.renderTask.cancel(); } catch (e) {}
-        }
-        const page = await autoReviewState.pdfDoc.getPage(safePage);
-        const containerW = Math.max(320, (canvasWrap.clientWidth || 560) - 20);
-        const baseViewport = page.getViewport({ scale: 1 });
-        const scale = Math.min(2.0, containerW / baseViewport.width);
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const viewport = page.getViewport({ scale: scale * dpr });
-
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
-        canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
-
-        const ctx = canvas.getContext("2d");
-        const task = page.render({ canvasContext: ctx, viewport });
-        autoReviewState.renderTask = task;
-        await task.promise;
-      } catch (err) {
-        if (err && err.name !== "RenderingCancelledException") {
-          console.warn("PDF render error:", err);
-        }
-      }
-    }
-
-    function renderMoeFormTabs() {
-      const container = document.getElementById("moe-form-tabs");
-      if (!container) return;
-
-      container.innerHTML = MOE_FORMS_SPEC.map(spec => {
-        const isActive = autoReviewState.activeFormNum === spec.num;
-        const tagHtml = spec.optional
-          ? `<span class="px-2 py-0.5 rounded-full text-sm font-semibold bg-slate-100 text-slate-600">해당 시</span>`
-          : `<span class="px-2 py-0.5 rounded-full text-sm font-semibold bg-blue-100/80 text-blue-800">필수</span>`;
-
-        const activeCls = isActive
-          ? "border-[#2563EB] bg-blue-50/90 ring-2 ring-blue-500/30"
-          : "border-slate-200 bg-white hover:bg-slate-50";
-
-        return `
-          <button type="button" data-form-num="${spec.num}" class="moe-form-tab-btn text-left rounded-2xl border p-2.5 transition flex flex-col gap-1.5 ${activeCls}">
-            <div class="flex items-center justify-between gap-1">
-              <span class="text-sm font-extrabold ${isActive ? "text-[#2563EB]" : "text-slate-900"}">${spec.formNo}</span>
-              ${tagHtml}
-            </div>
-            <div class="text-sm text-slate-600 truncate">${spec.shortTitle}</div>
-          </button>
-        `;
-      }).join("");
-
-      container.querySelectorAll(".moe-form-tab-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          selectMoeFormTab(Number(btn.dataset.formNum));
-        });
-      });
-    }
-
-    function selectMoeFormTab(formNum) {
-      autoReviewState.activeFormNum = formNum;
-      const spec = MOE_FORMS_SPEC.find(s => s.num === formNum) || MOE_FORMS_SPEC[0];
-
-      renderMoeFormTabs();
-
-      document.getElementById("moe-left-form-title").textContent = `${spec.formNo}서식 · ${spec.title}`;
-      document.getElementById("moe-left-guide-page").textContent = `안내서 ${spec.guidePage}`;
-
-      const imgWrap = document.getElementById("moe-left-img-wrap");
-      const imgTabsEl = document.getElementById("moe-left-img-tabs");
-      const imgEl = document.getElementById("moe-left-form-img");
-      const refImages = (spec.refImages && spec.refImages.length > 0)
-        ? spec.refImages
-        : [{ label: `기준 서식 (${spec.guidePage})`, path: spec.imgPath }];
-
-      const showRefImage = (idx) => {
-        const chosen = refImages[idx] || refImages[0];
-        imgWrap.classList.remove("hidden");
-        imgEl.onload = () => imgWrap.classList.remove("hidden");
-        imgEl.onerror = () => imgWrap.classList.add("hidden");
-        imgEl.src = chosen.path;
-        imgEl.alt = `${spec.formNo} ${chosen.label}`;
-        if (imgTabsEl) {
-          imgTabsEl.innerHTML = refImages.map((item, i) => `
-            <button type="button" data-ref-img-idx="${i}" class="btn-ref-img-tab px-3 py-1 rounded-xl text-sm font-semibold transition ${i === idx ? "bg-[#2563EB] text-white shadow-xs" : "bg-blue-50 text-blue-900 hover:bg-blue-100"}">
-              ${item.label}
-            </button>
-          `).join("");
-          imgTabsEl.querySelectorAll(".btn-ref-img-tab").forEach(btn => {
-            btn.addEventListener("click", () => showRefImage(Number(btn.dataset.refImgIdx)));
-          });
-        }
-      };
-      showRefImage(0);
-
-      const site = getSelectedSite();
-      const siteKey = site ? site.id : getCurrentSchool().id;
-      if (!autoReviewState.missingChecks) autoReviewState.missingChecks = {};
-
-      const toggleMissing = (key) => {
-        autoReviewState.missingChecks[key] = !autoReviewState.missingChecks[key];
-        selectMoeFormTab(formNum);
-      };
-
-      const missingFieldCnt = spec.requiredFields.filter(f => autoReviewState.missingChecks[`${siteKey}_${f.id}`]).length;
-      document.getElementById("moe-left-fields-count").textContent = missingFieldCnt > 0
-        ? `총 ${spec.requiredFields.length}개 중 누락 체크 ${missingFieldCnt}건`
-        : `총 ${spec.requiredFields.length}개 항목 (클릭 시 누락 표시)`;
-      document.getElementById("moe-left-fields").innerHTML = spec.requiredFields.map((field, idx) => {
-        const k = `${siteKey}_${field.id}`;
-        const isMiss = !!autoReviewState.missingChecks[k];
-        return `
-          <label class="cursor-pointer rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition ${isMiss ? "border-rose-300 bg-rose-50/70" : "border-slate-200/80 bg-slate-50/70 hover:bg-slate-100/70"}">
-            <div class="flex items-start gap-2.5">
-              <input type="checkbox" data-moe-miss-key="${k}" ${isMiss ? "checked" : ""} class="moe-miss-chk mt-1 w-4 h-4 accent-rose-600 rounded" />
-              <span class="text-sm font-semibold ${isMiss ? "text-rose-900" : "text-slate-800"}">${idx + 1}. ${field.label}</span>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-sm font-bold shrink-0 ${isMiss ? "bg-rose-600 text-white" : "bg-slate-200/80 text-slate-600"}">${isMiss ? "누락" : "정상"}</span>
-          </label>
-        `;
-      }).join("");
-
-      const missingAttachCnt = spec.requiredAttachments.filter(a => autoReviewState.missingChecks[`${siteKey}_${a.id}`]).length;
-      document.getElementById("moe-left-attach-count").textContent = missingAttachCnt > 0
-        ? `총 ${spec.requiredAttachments.length}종 중 미첨부 체크 ${missingAttachCnt}건`
-        : `총 ${spec.requiredAttachments.length}종 (클릭 시 미첨부 표시)`;
-      document.getElementById("moe-left-attachments").innerHTML = spec.requiredAttachments.map((att, idx) => {
-        const k = `${siteKey}_${att.id}`;
-        const isMiss = !!autoReviewState.missingChecks[k];
-        return `
-          <label class="cursor-pointer rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition ${isMiss ? "border-rose-300 bg-rose-50/70" : "border-blue-100 bg-blue-50/40 hover:bg-blue-50"}">
-            <div class="flex items-start gap-2.5">
-              <input type="checkbox" data-moe-miss-key="${k}" ${isMiss ? "checked" : ""} class="moe-miss-chk mt-1 w-4 h-4 accent-rose-600 rounded" />
-              <span class="text-sm font-semibold ${isMiss ? "text-rose-900" : "text-slate-800"}">${idx + 1}. ${att.label}</span>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span class="text-sm font-semibold text-blue-700 tabular-nums">${att.guideRef}</span>
-              <span class="px-2 py-0.5 rounded-full text-sm font-bold ${isMiss ? "bg-rose-600 text-white" : "bg-blue-100 text-blue-800"}">${isMiss ? "미첨부" : "정상"}</span>
-            </div>
-          </label>
-        `;
-      }).join("");
-
-      document.querySelectorAll(".moe-miss-chk").forEach(chk => {
-        chk.addEventListener("change", () => toggleMissing(chk.dataset.moeMissKey));
-      });
-
-      if (window.lucide) lucide.createIcons();
-    }
-
     function printSupplementDraft() {
       const school = getCurrentSchool();
       const site = getSelectedSite();
@@ -3633,21 +2911,22 @@
       const distLabel = site ? `${Number(site.distanceM).toFixed(1)}m` : "-";
       const { receiptDateStr, deadline14Str } = getReceiptDatesFormatted();
       const deadline3Str = formatKoreanOfficialDate(3);
-      const checks = autoReviewState.missingChecks || {};
 
       const missingList = [];
-      MOE_FORMS_SPEC.forEach(spec => {
-        spec.requiredFields.forEach(f => {
-          if (checks[`${siteKey}_${f.id}`]) missingList.push(`[${spec.formNo} 기재란 누락] ${f.label}`);
-        });
-        spec.requiredAttachments.forEach(a => {
-          if (checks[`${siteKey}_${a.id}`]) missingList.push(`[${spec.formNo} 필수 첨부 미제출] ${a.label} (안내서 ${a.guideRef})`);
-        });
+      MANUAL_REVIEW_DOCS.forEach(doc => {
+        if (doc.required && !docPrepared[`${siteKey}_${doc.id}`]) {
+          missingList.push(`[필수 서류 누락] ${doc.formNo} ${doc.title}`);
+        }
+      });
+      CHECKLIST_TEMPLATE.forEach(item => {
+        if (!checkedItems[`${siteKey}_${item.id}`]) {
+          missingList.push(`[6대 안전대책 보완] ${item.shortTitle.replace(/^\d+\.\s*/, "")}`);
+        }
       });
 
       const itemsHtml = missingList.length > 0
         ? missingList.map((m, i) => `<li>${i + 1}) ${m}</li>`).join("")
-        : `<li>(별지 제1~9호 1:1 점검에서 누락으로 체크된 항목이 없습니다. 필요 시 아래 보완 사항을 직접 기재하세요.)</li>`;
+        : `<li>(서류 검토에서 미체크된 항목이 없습니다. 필요 시 아래 보완 사항을 직접 기재하세요.)</li>`;
 
       const win = window.open("", "_blank", "width=840,height=960");
       if (!win) {
@@ -3740,11 +3019,7 @@
     }
 
     function switchTab(tabName) {
-      const prevTab = activeTab;
       activeTab = tabName;
-      if (tabName === "checklist" && prevTab !== "checklist") {
-        setChecklistViewMode("select");
-      }
       document.querySelectorAll(".tab-view").forEach(v => v.classList.add("hidden"));
       document.getElementById(`view-${tabName}`).classList.remove("hidden");
 
@@ -4307,12 +3582,6 @@
     document.getElementById("btn-close-receipt-edit").addEventListener("click", () => {
       document.getElementById("receipt-edit-row").classList.add("hidden");
     });
-    document.getElementById("btn-choose-auto").addEventListener("click", () => setChecklistViewMode("auto"));
-    document.getElementById("btn-choose-manual").addEventListener("click", () => setChecklistViewMode("manual"));
-    document.getElementById("btn-back-to-chooser").addEventListener("click", () => setChecklistViewMode("select"));
-    document.getElementById("btn-switch-opposite-mode").addEventListener("click", () => {
-      setChecklistViewMode(checklistViewMode === "auto" ? "manual" : "auto");
-    });
 
     // 3단계 공문 자동 생성 버튼 및 모달 이벤트
     document.getElementById("btn-gen-doc-10").addEventListener("click", () => openOfficialDocModal("form10"));
@@ -4325,43 +3594,6 @@
     document.getElementById("btn-copy-official-doc-modal").addEventListener("click", () => {
       const text = document.getElementById("official-doc-textarea").value;
       if (text) copyToClipboard(text, "공문 초안이 클립보드에 복사되었습니다.");
-    });
-
-    document.getElementById("btn-pdf-prev").addEventListener("click", () => {
-      if (autoReviewState.currentPdfPage > 1) {
-        renderPdfPageToCanvas(autoReviewState.currentPdfPage - 1);
-      }
-    });
-    document.getElementById("btn-pdf-next").addEventListener("click", () => {
-      if (autoReviewState.currentPdfPage < autoReviewState.totalPages) {
-        renderPdfPageToCanvas(autoReviewState.currentPdfPage + 1);
-      }
-    });
-    const handlePdfPageJump = () => {
-      if (autoReviewState.totalPages <= 0) return;
-      const val = parseInt(document.getElementById("pdf-page-jump-input").value, 10);
-      if (!Number.isNaN(val)) {
-        renderPdfPageToCanvas(Math.max(1, Math.min(autoReviewState.totalPages, val)));
-      }
-    };
-    document.getElementById("btn-pdf-page-jump").addEventListener("click", handlePdfPageJump);
-    document.getElementById("pdf-page-jump-input").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        handlePdfPageJump();
-      }
-    });
-
-    document.getElementById("doc-review-file").addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      try {
-        showToast(`'${file.name}' 파일을 불러오는 중입니다...`);
-        await loadContractorFile(file);
-        showToast(`'${file.name}' (${autoReviewState.totalPages}쪽) 열기가 완료되었습니다.`, "success");
-      } catch (err) {
-        showToast(`파일 열기 실패: ${err.message || "지원되지 않는 파일 형식입니다."}`, "warning");
-      }
     });
 
     // --- Direct PDF Download ---
