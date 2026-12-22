@@ -345,10 +345,6 @@
       <div class="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-3 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <label for="school-search-input" class="text-sm font-bold text-slate-700">전국 학교 검색</label>
-          <button id="btn-toggle-fav-school" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-sm font-semibold text-amber-700 bg-white border border-slate-200/80 hover:bg-amber-50 transition" title="현재 학교 즐겨찾기">
-            <span id="fav-star-icon">☆</span>
-            <span>즐겨찾기</span>
-          </button>
         </div>
 
         <!-- 단일 통합 검색창 (schools_index.json 전국 즉시 자동완성 · 폴백 프록시 지원) -->
@@ -518,7 +514,6 @@
     </div>
     <div class="px-3 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
       <button type="button" data-tab="overview" class="mobile-nav-tab nav-pill-active px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition">대시보드 · 지도</button>
-      <button type="button" data-tab="alerts" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">자동 알림함</button>
       <button type="button" data-tab="manual" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">수동 측정</button>
       <button type="button" data-tab="checklist" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">점검표 · 서류</button>
     </div>
@@ -538,18 +533,18 @@
           <button id="btn-todo-action" type="button" class="text-sm font-bold text-rose-700 hover:text-rose-900 underline shrink-0">바로가기 →</button>
         </section>
 
-        <!-- 3개 KPI 요약 알약 -->
+        <!-- 3개 KPI 요약 알약 (평가 대상·주변 참고 클릭 시 해당 필터로 자동 알림함 열기) -->
         <section id="kpi-cards-section" class="flex items-center gap-1.5 shrink-0" aria-label="핵심 요약 지표">
-          <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-50/90 border border-rose-200/80 whitespace-nowrap">
+          <button id="btn-kpi-target-alerts" type="button" title="클릭해 해당 알림 내역 보기" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-50/90 border border-rose-200/80 hover:bg-rose-100 hover:border-rose-300 hover:shadow-xs transition cursor-pointer whitespace-nowrap">
             <span class="text-xs font-semibold text-rose-800">평가 대상</span>
             <span id="kpi-target-count" class="text-sm font-extrabold text-rose-600 tabular-nums">0</span>
             <span class="text-xs text-rose-700">건</span>
-          </div>
-          <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50/90 border border-amber-200/80 whitespace-nowrap">
+          </button>
+          <button id="btn-kpi-advisory-alerts" type="button" title="클릭해 해당 알림 내역 보기" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50/90 border border-amber-200/80 hover:bg-amber-100 hover:border-amber-300 hover:shadow-xs transition cursor-pointer whitespace-nowrap">
             <span class="text-xs font-semibold text-amber-800">주변 참고</span>
             <span id="kpi-advisory-count" class="text-sm font-extrabold text-amber-600 tabular-nums">0</span>
             <span class="text-xs text-amber-700">건</span>
-          </div>
+          </button>
           <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-blue-50/90 border border-blue-200/80 whitespace-nowrap">
             <span class="text-xs font-semibold text-blue-900">최단 거리</span>
             <span id="kpi-min-distance" class="text-sm font-extrabold text-[#2563EB] tabular-nums">-</span>
@@ -559,17 +554,11 @@
         <!-- 구분선 (PC xl+) -->
         <span class="hidden xl:inline-block w-px h-6 bg-slate-200/90 shrink-0" aria-hidden="true"></span>
 
-        <!-- 4개 탭 내비게이션 (동일 1행 통합, PC lg+) -->
+        <!-- 3개 탭 내비게이션 (동일 1행 통합, PC lg+) -->
         <nav class="hidden lg:flex items-center gap-1 shrink-0" aria-label="주 메뉴">
           <button type="button" data-tab="overview" class="nav-tab nav-pill-active inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold transition whitespace-nowrap">
             <i data-lucide="map" class="w-4 h-4"></i>
             <span>통합 대시보드 · 지도</span>
-          </button>
-
-          <button type="button" data-tab="alerts" class="nav-tab nav-pill-inactive inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold transition whitespace-nowrap">
-            <i data-lucide="bell" class="w-4 h-4"></i>
-            <span>자동 알림함</span>
-            <span id="badge-unread-alerts" class="px-1.5 py-0.5 text-xs rounded-full bg-rose-600 text-white font-bold tabular-nums">0</span>
           </button>
 
           <button type="button" data-tab="manual" class="nav-tab nav-pill-inactive inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold transition whitespace-nowrap">
@@ -2324,10 +2313,6 @@
           });
         });
       }
-
-      const isFav = favSchoolIds.includes(currentSchoolId);
-      const starEl = document.getElementById("fav-star-icon");
-      if (starEl) starEl.textContent = isFav ? "★" : "☆";
     }
 
     function renderKPIs() {
@@ -2347,11 +2332,6 @@
       document.getElementById("kpi-target-count").textContent = targetCount;
       document.getElementById("kpi-advisory-count").textContent = advisoryCount;
       document.getElementById("kpi-min-distance").textContent = minDist === Infinity ? "-" : `${minDist.toFixed(1)}m`;
-
-      const unreadCount = (school.sites || []).filter(s => !s.read).length;
-      const badge = document.getElementById("badge-unread-alerts");
-      badge.textContent = unreadCount;
-      badge.classList.toggle("hidden", unreadCount === 0);
     }
 
     function renderSiteList() {
@@ -4081,20 +4061,6 @@
       selectSchoolAndSync(target, true);
     });
 
-    document.getElementById("btn-toggle-fav-school").addEventListener("click", () => {
-      const idx = favSchoolIds.indexOf(currentSchoolId);
-      if (idx >= 0) {
-        favSchoolIds.splice(idx, 1);
-        showToast("즐겨찾기에서 해제했습니다.");
-      } else {
-        favSchoolIds.push(currentSchoolId);
-        recordFrequentSchool(currentSchoolId);
-        showToast("현재 학교를 즐겨찾기에 추가했습니다.", "success");
-      }
-      try { localStorage.setItem("edusafe_fav_schools_v1", JSON.stringify(favSchoolIds)); } catch (e) {}
-      renderSchoolSelect();
-    });
-
     const cadastralModal = document.getElementById("cadastral-info-modal");
     const closeCadastralModal = () => cadastralModal.classList.add("hidden");
     document.getElementById("btn-close-cadastral-modal").addEventListener("click", closeCadastralModal);
@@ -4149,14 +4115,28 @@
     document.getElementById("btn-map-zoom-out").addEventListener("click", () => leafletMap && leafletMap.zoomOut());
     document.getElementById("btn-map-fit").addEventListener("click", fitMapToSchool);
 
+    function setAlertFilterUI(filterName) {
+      alertFilter = filterName || "all";
+      document.querySelectorAll(".alert-filter-btn").forEach(b => {
+        b.className = b.dataset.alertFilter === alertFilter
+          ? "alert-filter-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-[#0F2544] text-white"
+          : "alert-filter-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200";
+      });
+    }
+
+    function openAlertsWithFilter(filterName) {
+      setAlertFilterUI(filterName);
+      switchTab("alerts");
+    }
+
+    const kpiTargetAlertsBtn = document.getElementById("btn-kpi-target-alerts");
+    const kpiAdvisoryAlertsBtn = document.getElementById("btn-kpi-advisory-alerts");
+    if (kpiTargetAlertsBtn) kpiTargetAlertsBtn.addEventListener("click", () => openAlertsWithFilter("target"));
+    if (kpiAdvisoryAlertsBtn) kpiAdvisoryAlertsBtn.addEventListener("click", () => openAlertsWithFilter("advisory"));
+
     document.querySelectorAll(".alert-filter-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        alertFilter = btn.dataset.alertFilter;
-        document.querySelectorAll(".alert-filter-btn").forEach(b => {
-          b.className = b === btn
-            ? "alert-filter-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-[#0F2544] text-white"
-            : "alert-filter-btn px-3.5 py-2 rounded-full text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200";
-        });
+        setAlertFilterUI(btn.dataset.alertFilter);
         renderAlerts();
         if (window.lucide) lucide.createIcons();
       });
