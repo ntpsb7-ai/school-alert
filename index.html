@@ -179,8 +179,14 @@
     @media (max-width: 1023px) {
       #app-sidebar.floating-reveal {
         opacity: 1;
-        transform: none;
-        transition: transform 0.2s ease;
+        transition: transform 0.22s ease;
+        transition-delay: 0ms !important;
+      }
+      #app-sidebar.floating-reveal.-translate-x-full {
+        transform: translateX(-100%);
+      }
+      #app-sidebar.floating-reveal:not(.-translate-x-full) {
+        transform: translateX(0);
       }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -2252,6 +2258,7 @@
         btn.addEventListener("click", () => {
           selectedSiteId = btn.dataset.siteId;
           renderAll(false);
+          if (window.innerWidth < 1024) closeMobileSidebar();
         });
       });
     }
