@@ -1390,7 +1390,11 @@
             `https://api.vworld.kr/req/address?service=address&request=getCoord&version=2.0` +
             `&crs=epsg:4326&address=${encodeURIComponent(addr)}&refine=true&simple=false` +
             `&format=json&type=${addrType}&key=${encodeURIComponent(key)}&domain=${encodeURIComponent(domain)}`;
-          const data = await vworldJsonpRequest(url, 4000);
+          let data = await vworldJsonpRequest(url, 8000);
+          if (!data) {
+            await new Promise((r) => setTimeout(r, 300));
+            data = await vworldJsonpRequest(url, 8000);
+          }
           if (data?.response?.status === "OK") {
             const pt = data?.response?.result?.point;
             if (pt && pt.x && pt.y) {
@@ -1440,7 +1444,7 @@
       const enriched = [];
       const remainingUnresolved = [];
       let geocodedCount = 0;
-      const batchSize = 6;
+      const batchSize = 3;
       for (let i = 0; i < unresolvedPermits.length; i += batchSize) {
         const chunk = unresolvedPermits.slice(i, i + batchSize);
         const geos = await Promise.all(chunk.map((item) => geocodeAddressViaVWorldJSONP(item.address)));
