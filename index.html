@@ -296,30 +296,40 @@
   <!-- Mobile Backdrop for Slide-Out Sidebar -->
   <div id="sidebar-backdrop" class="fixed inset-0 z-40 hidden bg-slate-900/40 backdrop-blur-xs lg:hidden"></div>
 
-  <!-- 좌측 통합 패널 접힘 시 표시되는 펼치기 버튼 (PC lg+) -->
-  <button id="btn-expand-left-panel" type="button" class="hidden fixed top-4 left-4 z-30 items-center gap-1.5 px-3.5 py-2 rounded-2xl glass-card shadow-lg border border-white/75 text-sm font-bold text-[#0F2544] hover:bg-white transition cursor-pointer" title="좌측 통합 패널 펼치기">
-    <span>목록 펼치기 ▶</span>
-  </button>
+  <!-- 좌측 상단 고정 브랜드 홈 바 (PC lg+, 어느 화면·접힘 상태에서도 항상 고정 표시) -->
+  <div id="fixed-brand-bar" data-reveal-order="1" class="floating-reveal hidden lg:flex fixed top-4 left-4 z-50 w-[376px] h-[64px] items-center justify-between gap-2 px-3.5 rounded-2xl glass-card shadow-lg border border-white/75">
+    <button id="btn-brand-home" type="button" class="flex items-center gap-2.5 cursor-pointer text-left hover:opacity-85 transition focus:outline-none min-w-0" title="처음 화면으로 돌아가기">
+      <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-white flex items-center justify-center shadow-md shrink-0">
+        <i data-lucide="shield-check" class="w-5 h-5"></i>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-lg font-extrabold text-[#0F2544] tracking-tight leading-tight truncate">학교앞공사알리미</h1>
+        <span class="text-xs text-slate-500 font-medium block truncate">교육시설 안전성평가</span>
+      </div>
+    </button>
+    <div class="flex items-center gap-1 shrink-0">
+      <button id="btn-collapse-left-panel" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100/90 hover:bg-slate-200/80 text-xs font-bold text-[#0F2544] shrink-0 transition cursor-pointer" title="좌측 통합 패널 접기">
+        <span>◀ 목록 접기</span>
+      </button>
+      <button id="btn-expand-left-panel" type="button" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-xs font-bold text-[#2563EB] shrink-0 transition cursor-pointer" title="좌측 통합 패널 펼치기">
+        <span>목록 펼치기 ▶</span>
+      </button>
+    </div>
+  </div>
 
-  <!-- ① Left Unified Floating Glass Panel (PC lg+) & Slide Drawer (Mobile < lg) -->
-  <aside id="app-sidebar" data-reveal-order="1" class="floating-reveal fixed inset-y-0 left-0 z-50 w-[88vw] max-w-[376px] bg-white border-r border-slate-200/80 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 lg:top-4 lg:left-4 lg:bottom-4 lg:z-30 lg:w-[376px] lg:rounded-2xl lg:glass-card lg:border lg:border-white/75 lg:shadow-xl">
+  <!-- ① Left Unified Floating Glass Panel (PC lg+, 고정 브랜드 바 아래) & Slide Drawer (Mobile < lg) -->
+  <aside id="app-sidebar" data-reveal-order="1" class="floating-reveal fixed inset-y-0 left-0 z-50 w-[88vw] max-w-[376px] bg-white border-r border-slate-200/80 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 lg:top-[88px] lg:left-4 lg:bottom-4 lg:z-30 lg:w-[376px] lg:rounded-2xl lg:glass-card lg:border lg:border-white/75 lg:shadow-xl">
     <div class="p-4 space-y-3.5 overflow-y-auto custom-thin-scroll flex-1">
-      <!-- Brand Home Button + Left Panel Collapse + Active / Home School Display -->
+      <!-- Mobile Drawer Header + Active / Home School Display -->
       <div class="space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <button id="btn-brand-home" type="button" class="flex items-center gap-2.5 cursor-pointer text-left hover:opacity-85 transition focus:outline-none min-w-0" title="처음 화면으로 이동">
-            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-white flex items-center justify-center shadow-md shrink-0">
-              <i data-lucide="shield-check" class="w-5 h-5"></i>
+        <div class="flex lg:hidden items-center justify-between gap-2 pb-1 border-b border-slate-100">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-white flex items-center justify-center shadow-xs shrink-0">
+              <i data-lucide="shield-check" class="w-4 h-4"></i>
             </div>
-            <div class="min-w-0">
-              <h1 class="text-lg font-extrabold text-[#0F2544] tracking-tight leading-tight truncate">학교앞공사알리미</h1>
-              <span class="text-sm text-slate-500 font-medium">교육시설 안전성평가</span>
-            </div>
-          </button>
-          <button id="btn-collapse-left-panel" type="button" class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100/90 hover:bg-slate-200/80 text-xs font-bold text-[#0F2544] shrink-0 transition cursor-pointer" title="좌측 통합 패널 접기">
-            <span>◀ 목록 접기</span>
-          </button>
-          <button id="btn-close-mobile-menu" type="button" class="lg:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100 shrink-0" aria-label="메뉴 닫기">
+            <span class="text-base font-extrabold text-[#0F2544] truncate">학교 · 공사 목록</span>
+          </div>
+          <button id="btn-close-mobile-menu" type="button" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 shrink-0" aria-label="메뉴 닫기">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
@@ -501,7 +511,7 @@
   <!-- Mobile Compact Header & Horizontal Tab Bar (< lg) -->
   <header class="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
     <div class="px-4 py-3 flex items-center justify-between gap-2">
-      <button id="btn-brand-home-mobile" type="button" class="flex items-center gap-2.5 cursor-pointer text-left">
+      <button id="btn-brand-home-mobile" type="button" class="flex items-center gap-2.5 cursor-pointer text-left hover:opacity-85 transition" title="처음 화면으로 돌아가기">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#4F46E5] text-white flex items-center justify-center shadow-sm shrink-0">
           <i data-lucide="shield-check" class="w-5 h-5"></i>
         </div>
@@ -513,9 +523,8 @@
       </button>
     </div>
     <div class="px-3 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
-      <button type="button" data-tab="overview" class="mobile-nav-tab nav-pill-active px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition">대시보드 · 지도</button>
-      <button type="button" data-tab="manual" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">수동 측정</button>
-      <button type="button" data-tab="checklist" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">점검표 · 서류</button>
+      <button type="button" data-tab="manual" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">수동 측정 판별</button>
+      <button type="button" data-tab="checklist" class="mobile-nav-tab nav-pill-inactive px-3.5 py-2 rounded-full text-sm font-semibold whitespace-nowrap border border-slate-200/80 transition">점검표 · 서류 검토</button>
     </div>
   </header>
 
@@ -554,13 +563,8 @@
         <!-- 구분선 (PC xl+) -->
         <span class="hidden xl:inline-block w-px h-6 bg-slate-200/90 shrink-0" aria-hidden="true"></span>
 
-        <!-- 3개 탭 내비게이션 (동일 1행 통합, PC lg+) -->
+        <!-- 2개 탭 내비게이션 (동일 1행 통합, PC lg+ · 홈 복귀는 좌측 상단 로고 클릭) -->
         <nav class="hidden lg:flex items-center gap-1 shrink-0" aria-label="주 메뉴">
-          <button type="button" data-tab="overview" class="nav-tab nav-pill-active inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold transition whitespace-nowrap">
-            <i data-lucide="map" class="w-4 h-4"></i>
-            <span>통합 대시보드 · 지도</span>
-          </button>
-
           <button type="button" data-tab="manual" class="nav-tab nav-pill-inactive inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold transition whitespace-nowrap">
             <i data-lucide="compass" class="w-4 h-4"></i>
             <span>수동 측정 판별</span>
@@ -627,7 +631,7 @@
       <section id="view-overview" class="tab-view hidden lg:hidden" aria-hidden="true"></section>
 
       <!-- TAB 2: Two-Tier Automatic Notification Center (Clean Solid White Sheet Overlay on PC) -->
-      <section id="view-alerts" class="tab-view hidden space-y-4 lg:fixed lg:top-[84px] lg:left-[404px] lg:right-4 lg:bottom-4 lg:z-40 lg:overflow-y-auto custom-thin-scroll lg:rounded-3xl lg:bg-white lg:shadow-2xl lg:border lg:border-slate-200 lg:p-6 transition-all duration-200">
+      <section id="view-alerts" class="tab-view hidden space-y-4 lg:fixed lg:top-[88px] lg:left-[404px] lg:right-4 lg:bottom-4 lg:z-40 lg:overflow-y-auto custom-thin-scroll lg:rounded-3xl lg:bg-white lg:shadow-2xl lg:border lg:border-slate-200 lg:p-6 transition-all duration-200">
         <div class="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm">
           <div class="flex flex-wrap items-start justify-between gap-3 mb-4 pb-4 border-b border-slate-200/80">
             <div class="min-w-0">
@@ -659,7 +663,19 @@
       </section>
 
       <!-- TAB 3: Manual Measurement & Assessment Checker -->
-      <section id="view-manual" class="tab-view hidden space-y-5 lg:fixed lg:top-[84px] lg:left-[404px] lg:right-4 lg:bottom-4 lg:z-40 lg:overflow-y-auto custom-thin-scroll lg:rounded-3xl lg:bg-white lg:shadow-2xl lg:border lg:border-slate-200 lg:p-6 transition-all duration-200">
+      <section id="view-manual" class="tab-view hidden space-y-5 lg:fixed lg:top-[88px] lg:left-[404px] lg:right-4 lg:bottom-4 lg:z-40 lg:overflow-y-auto custom-thin-scroll lg:rounded-3xl lg:bg-white lg:shadow-2xl lg:border lg:border-slate-200 lg:p-6 transition-all duration-200">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/80">
+          <div class="min-w-0">
+            <h2 class="text-xl font-bold text-slate-900">수동 측정 판별</h2>
+            <p class="text-sm text-slate-500 mt-0.5">현장 실측 거리와 공사 규모를 입력해 교육시설 안전성평가 대상 여부를 즉시 판별합니다.</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btn-manual-back" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-bold bg-slate-100 text-[#0F2544] hover:bg-slate-200 transition cursor-pointer">
+              <span>← 되돌아가기</span>
+            </button>
+            <button id="btn-manual-close" type="button" class="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 font-bold text-base transition cursor-pointer" title="닫기 (ESC)" aria-label="수동 측정 판별 닫기">✕</button>
+          </div>
+        </div>
         <div class="bg-gradient-to-r from-blue-50 via-white to-sky-50 rounded-3xl border border-blue-200/80 p-5 shadow-sm">
           <div class="flex items-start gap-3">
             <span class="p-2.5 rounded-2xl bg-[#2563EB] text-white shrink-0 mt-0.5">
@@ -756,7 +772,7 @@
       </section>
 
       <!-- TAB 4: Simplified 3-Step Sequential Checklist & Document Review -->
-      <section id="view-checklist" class="tab-view hidden space-y-4 lg:fixed lg:top-[84px] lg:left-[404px] lg:right-4 lg:bottom-4 lg:z-40 lg:overflow-y-auto custom-thin-scroll lg:rounded-3xl lg:bg-white lg:shadow-2xl lg:border lg:border-slate-200 lg:p-6 transition-all duration-200">
+      <section id="view-checklist" class="tab-view hidden space-y-4 lg:fixed lg:top-[88px] lg:left-[404px] lg:right-4 lg:bottom-4 lg:z-40 lg:overflow-y-auto custom-thin-scroll lg:rounded-3xl lg:bg-white lg:shadow-2xl lg:border lg:border-slate-200 lg:p-6 transition-all duration-200">
         <!-- Top 1-Line Summary Bar -->
         <div class="bg-white rounded-3xl border border-slate-200/80 px-5 py-4 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -765,7 +781,7 @@
               <span class="text-slate-300 hidden sm:inline">|</span>
               <span id="dday-summary-badge" class="px-3 py-1 rounded-full text-sm font-bold bg-blue-100 text-blue-800 tabular-nums">검토 마감 D-14</span>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
               <button id="btn-toggle-receipt-edit" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-[#F2F5FA] hover:bg-slate-200/70 transition">
                 <i data-lucide="calendar" class="w-4 h-4"></i>
                 <span>접수일 수정</span>
@@ -774,6 +790,10 @@
                 <i data-lucide="file-down" class="w-4 h-4"></i>
                 <span>PDF 저장</span>
               </button>
+              <button id="btn-checklist-back" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-bold bg-slate-100 text-[#0F2544] hover:bg-slate-200 transition cursor-pointer">
+                <span>← 되돌아가기</span>
+              </button>
+              <button id="btn-checklist-close" type="button" class="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 font-bold text-base transition cursor-pointer" title="닫기 (ESC)" aria-label="점검표·서류 검토 닫기">✕</button>
             </div>
           </div>
 
@@ -4157,13 +4177,13 @@
       showToast("최신 자동 확인 데이터를 새로고침했습니다.", "success");
     });
 
-    // 좌측 단일 통합 패널 접기/펼치기 (PC lg+)
+    // 좌측 단일 통합 패널 접기/펼치기 (PC lg+ · 상단 브랜드 마크는 항상 고정 유지)
     let leftPanelCollapsed = false;
     function setLeftPanelCollapsed(collapsed) {
       leftPanelCollapsed = !!collapsed;
       const sidebar = document.getElementById("app-sidebar");
+      const collapseBtn = document.getElementById("btn-collapse-left-panel");
       const expandBtn = document.getElementById("btn-expand-left-panel");
-      const topBar = document.getElementById("top-center-floating-bar");
       const bottomCtrls = document.getElementById("bottom-left-map-controls");
       const overlayViews = ["view-alerts", "view-manual", "view-checklist"]
         .map(id => document.getElementById(id))
@@ -4172,12 +4192,13 @@
       if (sidebar) {
         sidebar.classList.toggle("lg:hidden", leftPanelCollapsed);
       }
-      if (expandBtn) {
-        expandBtn.classList.toggle("lg:inline-flex", leftPanelCollapsed);
+      if (collapseBtn) {
+        collapseBtn.classList.toggle("hidden", leftPanelCollapsed);
+        collapseBtn.classList.toggle("inline-flex", !leftPanelCollapsed);
       }
-      if (topBar) {
-        topBar.classList.toggle("lg:left-[404px]", !leftPanelCollapsed);
-        topBar.classList.toggle("lg:left-[164px]", leftPanelCollapsed);
+      if (expandBtn) {
+        expandBtn.classList.toggle("hidden", !leftPanelCollapsed);
+        expandBtn.classList.toggle("inline-flex", leftPanelCollapsed);
       }
       if (bottomCtrls) {
         bottomCtrls.classList.toggle("lg:left-[404px]", !leftPanelCollapsed);
@@ -4199,11 +4220,15 @@
       expandLeftPanelBtn.addEventListener("click", () => setLeftPanelCollapsed(false));
     }
 
-    // 자동 알림함 되돌아가기 · 닫기 버튼 및 ESC 키 복귀
-    const alertsBackBtn = document.getElementById("btn-alerts-back");
-    const alertsCloseBtn = document.getElementById("btn-alerts-close");
-    if (alertsBackBtn) alertsBackBtn.addEventListener("click", () => switchTab("overview"));
-    if (alertsCloseBtn) alertsCloseBtn.addEventListener("click", () => switchTab("overview"));
+    // 모든 서브 화면(자동 알림함 · 수동 측정 판별 · 점검표/서류 검토) 되돌아가기 · 닫기 버튼 및 ESC 키 복귀
+    [
+      "btn-alerts-back", "btn-alerts-close",
+      "btn-manual-back", "btn-manual-close",
+      "btn-checklist-back", "btn-checklist-close"
+    ].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) btn.addEventListener("click", () => switchTab("overview"));
+    });
 
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
