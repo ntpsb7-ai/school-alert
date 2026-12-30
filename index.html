@@ -582,18 +582,19 @@
         </nav>
       </div>
 
-      <!-- 실제 기상특보 배너 (data.json remote.weatherAlert.active === true 시에만 슬림 표시) -->
+      <!-- 실제 기상특보 배너 (현재 선택된 학교의 시·군·구에 실제 발효 중인 특보가 있을 때만 슬림 표시) -->
       <section id="weather-banner" class="hidden lg:pointer-events-auto bg-rose-50/95 backdrop-blur-md rounded-2xl border border-rose-300 px-3.5 py-2 shadow-md flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
           <span class="p-1.5 rounded-xl bg-rose-100 text-rose-600 shrink-0">
             <i data-lucide="cloud-lightning" class="w-4 h-4"></i>
           </span>
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-sm font-bold text-rose-900" id="weather-title">기상청 강풍·호우 주의보 발령 중</span>
-              <span class="px-2 py-0.5 rounded-full text-sm font-bold bg-rose-600 text-white">특보 발령</span>
+              <span class="text-sm font-bold text-rose-900" id="weather-title">기상특보 발효 중</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-600 text-white shrink-0">특보 발령</span>
+              <span id="weather-checked-at" class="text-xs font-medium text-rose-700/85 tabular-nums ml-auto"></span>
             </div>
-            <p class="text-sm text-rose-800 truncate" id="weather-desc">평가 대상 공사 현장의 외부 비계·크레인·굴착 작업 중지를 확인해 주세요.</p>
+            <p class="text-sm text-rose-800 truncate" id="weather-desc"></p>
           </div>
         </div>
       </section>
@@ -1023,6 +1024,7 @@
     let activeTab = "overview";
     let alertFilter = "all";
     let weatherAlertActive = false;
+    let remoteWeatherAlert = null;
     let weeklyDigestEnabled = true;
     let schoolSearchQuery = "";
 
@@ -2450,10 +2452,132 @@
         : "rounded-2xl p-3.5 text-sm leading-relaxed mb-4 border bg-amber-50 border-amber-200 text-amber-900";
     }
 
+    const WEATHER_SIDO_SHORT = {
+      "서울특별시": "서울", "서울시": "서울", "서울": "서울",
+      "부산광역시": "부산", "부산시": "부산", "부산": "부산",
+      "대구광역시": "대구", "대구시": "대구", "대구": "대구",
+      "인천광역시": "인천", "인천시": "인천", "인천": "인천",
+      "광주광역시": "광주", "광주시": "광주", "광주": "광주",
+      "대전광역시": "대전", "대전시": "대전", "대전": "대전",
+      "울산광역시": "울산", "울산시": "울산", "울산": "울산",
+      "세종특별자치시": "세종", "세종시": "세종", "세종": "세종",
+      "경기도": "경기", "경기": "경기",
+      "강원특별자치도": "강원", "강원도": "강원", "강원": "강원",
+      "충청북도": "충북", "충북": "충북",
+      "충청남도": "충남", "충남": "충남",
+      "전북특별자치도": "전북", "전라북도": "전북", "전북": "전북",
+      "전라남도": "전남", "전남": "전남",
+      "경상북도": "경북", "경북": "경북",
+      "경상남도": "경남", "경남": "경남",
+      "제주특별자치도": "제주", "제주도": "제주", "제주": "제주"
+    };
+    const WEATHER_METRO_SIDOS = new Set(["서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종"]);
+    const WEATHER_GUIDANCE_LIST = [
+      ["태풍", "외부 비계·크레인·가설울타리 결속 및 야외 작업 중지 확인"],
+      ["강풍", "외부 비계·타워크레인·가설울타리 결속 및 작업 중지 확인"],
+      ["호우", "굴착 사면 붕괴·침수 및 가배수로·집수정 점검"],
+      ["대설", "적설 하중·낙하물 및 통학로 결빙 주의"],
+      ["폭설", "적설 하중·낙하물 및 통학로 결빙 주의"],
+      ["한파", "야외 작업 보온 및 결빙·동파 주의"],
+      ["폭염", "옥외 근로자 온열질환 예방 및 휴식 확인"]
+    ];
+
+    function getWeatherAlertForSchool(school) {
+      if (!remoteWeatherAlert) return { active: false };
+      const checkedAt = remoteWeatherAlert.checkedAt || "";
+
+      // 1) data.json의 학교별 정밀 매칭 결과(bySchool)가 있으면 최우선 사용
+      if (remoteWeatherAlert.bySchool && school && school.id && remoteWeatherAlert.bySchool[school.id]) {
+        const entry = remoteWeatherAlert.bySchool[school.id];
+        return { ...entry, checkedAt: entry.checkedAt || checkedAt };
+      }
+
+      // 2) 전국 검색 학교 등 bySchool에 없는 학교는 activeRegions와 시·군·구 정밀 대조
+      if (Array.isArray(remoteWeatherAlert.activeRegions)) {
+        const addr = String((school && school.address) || "").trim();
+        const tokens = addr.split(/\s+/).filter(Boolean);
+        const sido = (tokens[0] && WEATHER_SIDO_SHORT[tokens[0]]) || "";
+        let display = sido || "해당 지역";
+        let sigunguKey = sido;
+        let subGu = "";
+        if (WEATHER_METRO_SIDOS.has(sido)) {
+          const gu = (tokens[1] && /(?:구|군)$/.test(tokens[1])) ? tokens[1] : "";
+          display = gu ? `${sido} ${gu}` : sido;
+          sigunguKey = sido;
+          subGu = gu.replace(/[구군]$/, "");
+        } else {
+          for (const tok of tokens.slice(1, 3)) {
+            if (/(?:시|군)$/.test(tok) && tok.length >= 2) {
+              display = tok;
+              sigunguKey = tok.slice(0, -1);
+              break;
+            }
+          }
+        }
+
+        const matchedTypes = [];
+        for (const item of remoteWeatherAlert.activeRegions) {
+          const eSido = item.sido || "";
+          const areas = Array.isArray(item.areas) ? item.areas : [];
+          if (eSido && sido && eSido !== sido) continue;
+          let matched = false;
+          if (item.isWholeSido) {
+            if (eSido && sido && eSido === sido) matched = true;
+          } else {
+            for (const rawArea of areas) {
+              const a = String(rawArea || "").replace(/\s+/g, "");
+              if (!a || !sigunguKey) continue;
+              if (WEATHER_METRO_SIDOS.has(sido) && eSido === sido && (a.startsWith(sigunguKey) || (subGu && a.startsWith(subGu)) || a.includes("권"))) {
+                matched = true;
+                break;
+              }
+              if (a === sigunguKey || a.startsWith(sigunguKey)) {
+                matched = true;
+                break;
+              }
+            }
+          }
+          if (matched && item.warningType && !matchedTypes.includes(item.warningType)) {
+            matchedTypes.push(item.warningType);
+          }
+        }
+
+        if (matchedTypes.length > 0) {
+          const typesLabel = matchedTypes.join("·");
+          let guidance = "평가 대상 공사 현장의 안전 조치 및 작업 중지 여부를 확인해 주세요";
+          for (const [kw, msg] of WEATHER_GUIDANCE_LIST) {
+            if (matchedTypes.some(t => t.includes(kw))) { guidance = msg; break; }
+          }
+          return {
+            active: true,
+            region: display,
+            warnings: matchedTypes,
+            title: `${display} ${typesLabel} 발효 중`,
+            description: `${display} ${typesLabel} 발효 중 — ${guidance}`,
+            checkedAt
+          };
+        }
+        return { active: false, checkedAt };
+      }
+
+      return { active: false, checkedAt };
+    }
+
     function renderWeatherBanner() {
       const banner = document.getElementById("weather-banner");
       if (!banner) return;
+      const alert = getWeatherAlertForSchool(getCurrentSchool());
+      weatherAlertActive = Boolean(alert && alert.active);
       if (weatherAlertActive) {
+        const titleEl = document.getElementById("weather-title");
+        const descEl = document.getElementById("weather-desc");
+        const timeEl = document.getElementById("weather-checked-at");
+        if (titleEl) titleEl.textContent = alert.title || "기상특보 발효 중";
+        if (descEl) descEl.textContent = alert.description || "";
+        if (timeEl) {
+          timeEl.textContent = alert.checkedAt ? `확인 ${alert.checkedAt}` : "";
+        }
+        banner.title = alert.checkedAt ? `기상청 특보 확인 시각: ${alert.checkedAt}` : "";
         banner.classList.remove("hidden");
       } else {
         banner.classList.add("hidden");
@@ -2487,15 +2611,19 @@
       }
 
       let html = "";
-      if (weatherAlertActive) {
+      const activeWeather = getWeatherAlertForSchool(school);
+      if (activeWeather && activeWeather.active) {
         html += `
           <div class="p-4 rounded-2xl border border-rose-300 bg-rose-50 flex items-start gap-3">
             <div class="p-2 rounded-xl bg-rose-600 text-white shrink-0 mt-0.5">
               <i data-lucide="cloud-lightning" class="w-5 h-5"></i>
             </div>
-            <div>
-              <div class="text-sm font-bold text-rose-700 mb-0.5">[기상특보 연계 긴급 알림] 강풍·호우 주의보 발령</div>
-              <p class="text-base text-slate-800">평가 대상 공사 현장의 외부 비계·크레인·굴착 작업 중지 및 배수·방호 상태를 즉시 확인해 주세요.</p>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-0.5">
+                <div class="text-sm font-bold text-rose-700">[기상특보 연계 긴급 알림] ${activeWeather.title || "기상특보 발효"}</div>
+                ${activeWeather.checkedAt ? `<span class="text-xs text-rose-600 tabular-nums">확인 ${activeWeather.checkedAt}</span>` : ""}
+              </div>
+              <p class="text-base text-slate-800">${activeWeather.description || ""}</p>
             </div>
           </div>
         `;
@@ -3455,6 +3583,7 @@
           const remote = await resp.json();
           if (remote && Array.isArray(remote.schools) && remote.schools.length > 0) {
             appData = remote;
+            remoteWeatherAlert = remote.weatherAlert || null;
             mergeCustomSchools();
           }
         }
@@ -3869,11 +3998,7 @@
             appData = remote;
             currentSchoolId = appData.schools[0].id;
             selectedSiteId = appData.schools[0].sites[0]?.id || null;
-            if (remote.weatherAlert && remote.weatherAlert.active) {
-              weatherAlertActive = true;
-              document.getElementById("weather-title").textContent = remote.weatherAlert.title;
-              document.getElementById("weather-desc").textContent = remote.weatherAlert.description;
-            }
+            remoteWeatherAlert = remote.weatherAlert || null;
           }
         }
       } catch (e) {}

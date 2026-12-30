@@ -902,21 +902,298 @@ def build_sites_from_road_occupancy(
 
 
 # ---------------------------------------------------------------------------
-# 4. 기상청 특보 조회 API (WthrWrnInfoService)
+# 4. 기상청 특보 조회 API (WthrWrnInfoService) — 시·군·구 정밀 매칭
 # ---------------------------------------------------------------------------
+_MARINE_ISLAND_KEYWORDS = (
+    "먼바다", "앞바다", "전해상", "해상", "연안", "풍랑",
+    "울릉도", "독도", "흑산도", "홍도", "서해5도", "추자도", "거문도", "초도",
+)
+_MARINE_SEA_RE = re.compile(r"(?:서해|남해|동해)(?!시)")
+
+_SIDO_SHORT_MAP = {
+    "서울특별시": "서울", "서울시": "서울", "서울": "서울",
+    "부산광역시": "부산", "부산시": "부산", "부산": "부산",
+    "대구광역시": "대구", "대구시": "대구", "대구": "대구",
+    "인천광역시": "인천", "인천시": "인천", "인천": "인천",
+    "광주광역시": "광주", "광주시": "광주", "광주": "광주",
+    "대전광역시": "대전", "대전시": "대전", "대전": "대전",
+    "울산광역시": "울산", "울산시": "울산", "울산": "울산",
+    "세종특별자치시": "세종", "세종시": "세종", "세종": "세종",
+    "경기도": "경기", "경기": "경기",
+    "강원특별자치도": "강원", "강원도": "강원", "강원": "강원",
+    "충청북도": "충북", "충북": "충북",
+    "충청남도": "충남", "충남": "충남",
+    "전북특별자치도": "전북", "전라북도": "전북", "전북": "전북",
+    "전라남도": "전남", "전남": "전남",
+    "경상북도": "경북", "경북": "경북",
+    "경상남도": "경남", "경남": "경남",
+    "제주특별자치도": "제주", "제주도": "제주", "제주": "제주",
+}
+
+_METRO_SIDOS = {"서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종"}
+
+_WEATHER_GUIDANCE = [
+    ("태풍", "외부 비계·크레인·가설울타리 결속 및 야외 작업 중지 확인"),
+    ("강풍", "외부 비계·타워크레인·가설울타리 결속 및 작업 중지 확인"),
+    ("호우", "굴착 사면 붕괴·침수 및 가배수로·집수정 점검"),
+    ("대설", "적설 하중·낙하물 및 통학로 결빙 주의"),
+    ("폭설", "적설 하중·낙하물 및 통학로 결빙 주의"),
+    ("한파", "야외 작업 보온 및 결빙·동파 주의"),
+    ("폭염", "옥외 근로자 온열질환 예방 및 휴식 확인"),
+]
+
+
+def _is_marine_or_island_region(text: str) -> bool:
+    t = str(text or "").strip()
+    if not t:
+        return True
+    if any(k in t for k in _MARINE_ISLAND_KEYWORDS):
+        return True
+    if _MARINE_SEA_RE.search(t):
+        return True
+    return False
+
+
+def _split_top_level_commas(text: str) -> list[str]:
+    parts: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    for ch in text:
+        if ch == "(":
+            depth += 1
+            buf.append(ch)
+        elif ch == ")":
+            depth = max(0, depth - 1)
+            buf.append(ch)
+        elif ch == "," and depth == 0:
+            part = "".join(buf).strip()
+            if part:
+                parts.append(part)
+            buf = []
+        else:
+            buf.append(ch)
+    tail = "".join(buf).strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def extract_school_region_info(address: str, weather_region: str = "") -> dict[str, str]:
+    """학교 주소에서 시·도 약칭, 시·군·구 표시명 및 매칭 키를 추출합니다."""
+    addr = str(address or "").strip()
+    tokens = addr.split()
+    sido_short = ""
+    if tokens and tokens[0] in _SIDO_SHORT_MAP:
+        sido_short = _SIDO_SHORT_MAP[tokens[0]]
+    elif weather_region:
+        sido_short = _SIDO_SHORT_MAP.get(weather_region.strip(), weather_region.strip()[:2])
+
+    sigungu_display = ""
+    sigungu_key = ""
+    # 특별·광역시(서울/부산/대구/인천/광주/대전/울산/세종)는 광역시명(예: 서울) + 구명(예: 용산구)
+    if sido_short in _METRO_SIDOS:
+        gu = tokens[1] if len(tokens) > 1 and tokens[1].endswith(("구", "군")) else ""
+        sigungu_display = f"{sido_short} {gu}".strip() if gu else sido_short
+        sigungu_key = sido_short
+        return {
+            "sido": sido_short,
+            "display": sigungu_display,
+            "sigunguKey": sigungu_key,
+            "subGu": gu.rstrip("구군") if gu else "",
+        }
+
+    # 도(경기도 등)는 시·군명(예: 화성시 -> 화성, 연천군 -> 연천, 용인시 -> 용인)
+    for tok in tokens[1:3]:
+        if tok.endswith(("시", "군")) and len(tok) >= 2:
+            sigungu_display = tok
+            sigungu_key = tok[:-1]
+            break
+
+    if not sigungu_key:
+        sigungu_display = sigungu_display or sido_short or "해당 지역"
+        sigungu_key = sido_short
+
+    return {
+        "sido": sido_short,
+        "display": sigungu_display,
+        "sigunguKey": sigungu_key,
+        "subGu": "",
+    }
+
+
+def parse_kma_warning_entries(raw_text: str) -> list[dict[str, Any]]:
+    """기상청 특보 원문을 'o ' 구분자로 분리하고 해상·도서 특보를 제외한 육상 시·군·구 목록을 추출합니다."""
+    text = str(raw_text or "").replace("\r\n", "\n").strip()
+    if not text:
+        return []
+
+    # 'o ' / '○ ' / '● ' 기준으로 항목 분리
+    chunks = re.split(r"(?:^|\n)\s*[oO○●]\s+|\s+o\s+", text)
+    entries: list[dict[str, Any]] = []
+
+    for chunk in chunks:
+        line = re.sub(r"\s+", " ", chunk).strip()
+        if not line or ":" not in line:
+            continue
+        warning_type, body = line.split(":", 1)
+        warning_type = warning_type.strip()
+        body = body.strip()
+        if not warning_type or not body:
+            continue
+
+        # 해상 특보(풍랑·해일 등) 제외
+        if any(skip in warning_type for skip in ("풍랑", "해일", "건조")):
+            continue
+        # 학교 공사 안전 관련 육상 기상특보만 대상으로 한정
+        if not any(h in warning_type for h in ("강풍", "호우", "대설", "폭설", "태풍", "한파", "폭염")):
+            continue
+
+        clauses = _split_top_level_commas(body)
+        for clause in clauses:
+            if _is_marine_or_island_region(clause):
+                continue
+            m = re.match(r"^([가-힣A-Za-z0-9·\.\s]+?)\s*\(([^)]+)\)\s*$", clause)
+            if m:
+                parent_raw = m.group(1).strip()
+                parent_sido = _SIDO_SHORT_MAP.get(parent_raw, parent_raw)
+                sub_raws = [s.strip() for s in re.split(r"[,·/]", m.group(2)) if s.strip()]
+                sub_areas = [s for s in sub_raws if not _is_marine_or_island_region(s)]
+                if not sub_areas:
+                    continue
+                entries.append({
+                    "warningType": warning_type,
+                    "sido": parent_sido,
+                    "areas": sub_areas,
+                    "isWholeSido": False,
+                })
+            else:
+                # 괄호 없는 단일 지역 (예: 서울, 세종, 경기도 전역 등)
+                sub_tokens = [s.strip() for s in re.split(r"[·/]", clause) if s.strip()]
+                for tok in sub_tokens:
+                    if _is_marine_or_island_region(tok):
+                        continue
+                    norm_sido = _SIDO_SHORT_MAP.get(tok, "")
+                    if norm_sido:
+                        entries.append({
+                            "warningType": warning_type,
+                            "sido": norm_sido,
+                            "areas": [norm_sido],
+                            "isWholeSido": True,
+                        })
+                    else:
+                        entries.append({
+                            "warningType": warning_type,
+                            "sido": "",
+                            "areas": [tok],
+                            "isWholeSido": False,
+                        })
+    return entries
+
+
+def _area_matches_school(area: str, sigungu_key: str, sub_gu: str = "") -> bool:
+    """기상청 세부 구역명(예: 용인남부, 파주동북부, 연천)이 학교 시·군·구와 실제로 일치하는지 판정합니다."""
+    a = str(area or "").replace(" ", "").strip()
+    key = str(sigungu_key or "").replace(" ", "").strip()
+    if not a or not key:
+        return False
+    # 정확 일치 또는 접두 일치 (예: '용인' -> '용인남부', '용인서북부', '파주' -> '파주동북부')
+    if a == key or a.startswith(key):
+        return True
+    if sub_gu and (a == sub_gu or a.startswith(sub_gu)):
+        return True
+    return False
+
+
+def match_weather_warnings_for_school(
+    entries: list[dict[str, Any]],
+    address: str,
+    weather_region: str = "",
+    checked_at: str = "",
+) -> dict[str, Any]:
+    """파싱된 기상특보 목록 중 특정 학교의 시·군·구에 실제로 해당하는 특보만 추출해 깔끔한 1줄 문구를 생성합니다."""
+    info = extract_school_region_info(address, weather_region)
+    sido = info["sido"]
+    display = info["display"]
+    sigungu_key = info["sigunguKey"]
+    sub_gu = info["subGu"]
+
+    matched_types: list[str] = []
+    for entry in entries:
+        e_sido = entry.get("sido", "")
+        areas = entry.get("areas", [])
+        is_whole = bool(entry.get("isWholeSido"))
+
+        # 시·도가 명시되어 있고 학교 시·도와 다르면 제외
+        if e_sido and sido and e_sido != sido:
+            continue
+
+        matched = False
+        if is_whole:
+            if e_sido and sido and e_sido == sido:
+                matched = True
+        else:
+            # 괄호 안 세부 시·군·구 목록이 있는 경우 반드시 학교 시·군·구가 포함될 때만 매칭
+            for area in areas:
+                if sido in _METRO_SIDOS and e_sido == sido:
+                    # 예: 서울(동북권) 등 광역시 권역 또는 구명 매칭
+                    if _area_matches_school(area, sigungu_key, sub_gu) or "권" in area:
+                        matched = True
+                        break
+                elif _area_matches_school(area, sigungu_key, sub_gu):
+                    matched = True
+                    break
+
+        if matched:
+            wtype = str(entry.get("warningType") or "").strip()
+            if wtype and wtype not in matched_types:
+                matched_types.append(wtype)
+
+    if matched_types:
+        types_label = "·".join(matched_types)
+        guidance = "평가 대상 공사 현장의 안전 조치 및 작업 중지 여부를 확인해 주세요"
+        for kw, msg in _WEATHER_GUIDANCE:
+            if any(kw in wt for wt in matched_types):
+                guidance = msg
+                break
+        title = f"{display} {types_label} 발효 중"
+        description = f"{display} {types_label} 발효 중 — {guidance}"
+        return {
+            "active": True,
+            "region": display,
+            "warnings": matched_types,
+            "title": title,
+            "description": description,
+            "checkedAt": checked_at,
+        }
+
+    return {
+        "active": False,
+        "region": display,
+        "warnings": [],
+        "title": "기상 특보 없음 (정상)",
+        "description": "현재 발효 중인 기상특보가 없습니다.",
+        "checkedAt": checked_at,
+    }
+
+
 def fetch_kma_weather_warnings(
     service_key: str,
-    stn_id: str = "109",
+    stn_id: str = "108",
     region_keyword: str = "경기",
+    school_configs: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """기상청 특보현황조회(getPwnStatus) API로 강풍·호우·폭설·태풍 특보 발령 여부를 확인합니다."""
+    """기상청 특보현황조회(getPwnStatus) API를 시·군·구 단위로 정밀 파싱해 학교별 발효 여부를 반환합니다."""
     checked_at = datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
     if not service_key:
         return {
             "active": False,
+            "region": "",
+            "warnings": [],
             "title": "기상특보 미연동 (API 키 미설정)",
             "description": "DATA_GO_KR_KEY 설정 시 기상청 특보 현황을 자동 반영합니다.",
             "checkedAt": checked_at,
+            "bySchool": {},
+            "activeRegions": [],
         }
 
     url = "https://apis.data.go.kr/1360000/WthrWrnInfoService/getPwnStatus"
@@ -936,34 +1213,57 @@ def fetch_kma_weather_warnings(
         if isinstance(item_list, dict):
             item_list = [item_list]
 
-        hazard_keywords = ("강풍", "호우", "대설", "폭설", "태풍")
-        matched_msgs: list[str] = []
+        all_entries: list[dict[str, Any]] = []
         for item in item_list:
-            text = " ".join(str(v) for v in item.values() if v)
-            if any(h in text for h in hazard_keywords) and (not region_keyword or region_keyword in text or "전국" in text):
-                t6 = str(item.get("t6") or item.get("other") or "").strip()
-                matched_msgs.append(t6[:120] if t6 else text[:120])
+            # t6(특보 발효현황 내용) 우선 파싱
+            raw_t6 = str(item.get("t6") or "").strip()
+            if raw_t6:
+                all_entries.extend(parse_kma_warning_entries(raw_t6))
 
-        if matched_msgs:
-            return {
-                "active": True,
-                "title": f"기상청 특보 발령 중 ({region_keyword})",
-                "description": f"{matched_msgs[0]} — 평가 대상 공사 현장의 외부 비계·크레인·굴착 작업 중지를 확인해 주세요.",
-                "checkedAt": checked_at,
-            }
+        by_school: dict[str, Any] = {}
+        configs = school_configs or []
+        for cfg in configs:
+            sid = str(cfg.get("id") or "")
+            if not sid:
+                continue
+            by_school[sid] = match_weather_warnings_for_school(
+                all_entries,
+                address=str(cfg.get("address") or ""),
+                weather_region=str(cfg.get("weatherRegion") or region_keyword),
+                checked_at=checked_at,
+            )
+
+        if configs:
+            primary_res = by_school.get(str(configs[0].get("id") or "")) or match_weather_warnings_for_school(
+                all_entries,
+                address=str(configs[0].get("address") or ""),
+                weather_region=str(configs[0].get("weatherRegion") or region_keyword),
+                checked_at=checked_at,
+            )
+        else:
+            primary_res = match_weather_warnings_for_school(
+                all_entries,
+                address="",
+                weather_region=region_keyword,
+                checked_at=checked_at,
+            )
+
         return {
-            "active": False,
-            "title": "기상 특보 없음 (정상)",
-            "description": "현재 발효 중인 강풍·호우·대설·태풍 특보가 없습니다.",
-            "checkedAt": checked_at,
+            **primary_res,
+            "bySchool": by_school,
+            "activeRegions": all_entries,
         }
     except Exception as exc:
         print(f"[WARN] 기상청 특보 API 조회 실패: {exc}")
         return {
             "active": False,
+            "region": "",
+            "warnings": [],
             "title": "기상청 특보 확인 지연",
             "description": f"기상청 API 조회 오류: {exc}",
             "checkedAt": checked_at,
+            "bySchool": {},
+            "activeRegions": [],
         }
 
 
@@ -1225,8 +1525,9 @@ def main() -> None:
         first_cfg = school_configs[0] if school_configs else {}
         weather_alert = fetch_kma_weather_warnings(
             service_key=data_go_kr_key,
-            stn_id=str(first_cfg.get("kmaStnId", "109")),
+            stn_id="108",
             region_keyword=str(first_cfg.get("weatherRegion", "경기")),
+            school_configs=school_configs,
         )
     data["weatherAlert"] = weather_alert
 
