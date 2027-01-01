@@ -1,5 +1,5 @@
 {
-  "lastSync": "2026-12-31 16:48 KST",
+  "lastSync": "2027-01-01 16:58 KST",
   "schools": [
     {
       "id": "school-1",
@@ -164,7 +164,7 @@
       "org": "법제처 국가법령정보센터",
       "title": "교육시설 안전성평가 운영 기준 (교육부고시)",
       "url": "https://www.law.go.kr/%ED%96%89%EC%A0%95%EA%B7%9C%EC%B9%99/%EA%B5%90%EC%9C%A1%EC%8B%9C%EC%84%A4%EC%95%88%EC%A0%84%EC%84%B1%ED%8F%89%EA%B0%80%EC%9A%B4%EC%98%81%EA%B8%B0%EC%A4%80",
-      "lastChecked": "2026-12-31 16:48 KST",
+      "lastChecked": "2027-01-01 16:58 KST",
       "status": "최신 일치",
       "summary": "제4조(4m·50m·굴착영향거리) 및 제6조(6대 안전대책) 기준 적용"
     },
@@ -173,9 +173,9 @@
       "org": "한국교육시설안전원 (KOIES)",
       "title": "교육시설 안전성평가 안내서 및 별지서식(1~15호)",
       "url": "https://www.koies.or.kr/00086",
-      "lastChecked": "2026-12-31 16:48 KST",
-      "status": "확인 지연",
-      "summary": "접속 오류로 기존 기준 유지 (HTTPSConnectionPool(host='www.koies.or.kr', port=443): Max retries exceeded with url: /00086 (Caused by ConnectTimeoutError(<HTTPSConnection(host='www.koies.or.kr', port=443) at 0x7f571131df90>, 'Connection to www.koies.or.kr timed out. (connect timeout=15)')))"
+      "lastChecked": "2027-01-01 16:58 KST",
+      "status": "최신 일치",
+      "summary": "안전원 자료실 확인 완료 (교육시설 안전성평가 안내 자료)"
     }
   ],
   "weatherAlert": {
@@ -186,7 +186,7 @@
     ],
     "title": "화성시 한파주의보 발효 중",
     "description": "화성시 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-    "checkedAt": "2026-12-31 16:48 KST",
+    "checkedAt": "2027-01-01 16:58 KST",
     "bySchool": {
       "school-1": {
         "active": true,
@@ -196,7 +196,7 @@
         ],
         "title": "화성시 한파주의보 발효 중",
         "description": "화성시 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2026-12-31 16:48 KST"
+        "checkedAt": "2027-01-01 16:58 KST"
       },
       "school-2": {
         "active": true,
@@ -206,7 +206,7 @@
         ],
         "title": "화성시 한파주의보 발효 중",
         "description": "화성시 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2026-12-31 16:48 KST"
+        "checkedAt": "2027-01-01 16:58 KST"
       },
       "school-3": {
         "active": true,
@@ -216,7 +216,7 @@
         ],
         "title": "화성시 한파주의보 발효 중",
         "description": "화성시 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2026-12-31 16:48 KST"
+        "checkedAt": "2027-01-01 16:58 KST"
       },
       "school-4": {
         "active": true,
@@ -226,7 +226,7 @@
         ],
         "title": "화성시 한파주의보 발효 중",
         "description": "화성시 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2026-12-31 16:48 KST"
+        "checkedAt": "2027-01-01 16:58 KST"
       },
       "school-5": {
         "active": true,
@@ -236,7 +236,7 @@
         ],
         "title": "서울 용산구 한파주의보 발효 중",
         "description": "서울 용산구 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2026-12-31 16:48 KST"
+        "checkedAt": "2027-01-01 16:58 KST"
       },
       "school-6": {
         "active": true,
@@ -246,23 +246,66 @@
         ],
         "title": "서울 서초구 한파주의보 발효 중",
         "description": "서울 서초구 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2026-12-31 16:48 KST"
+        "checkedAt": "2027-01-01 16:58 KST"
       }
     },
     "activeRegions": [
       {
         "warningType": "강풍주의보",
-        "sido": "충남",
+        "sido": "",
         "areas": [
-          "보령도서"
+          "전북자치도(고창, 김제, 정읍, 부안(위도면 제외), 부안위도면, 군산(옥도면 제외), 군산옥도면(어청도 제외), 군산어청도)"
         ],
         "isWholeSido": false
       },
       {
         "warningType": "강풍주의보",
-        "sido": "전북자치도",
+        "sido": "경북",
         "areas": [
-          "군산어청도"
+          "영덕",
+          "포항",
+          "영양산지",
+          "봉화산지",
+          "울진평지",
+          "울진산지",
+          "경주중북부",
+          "경주동부",
+          "경주남부",
+          "경주서부"
+        ],
+        "isWholeSido": false
+      },
+      {
+        "warningType": "강풍주의보",
+        "sido": "제주",
+        "areas": [
+          "제주"
+        ],
+        "isWholeSido": true
+      },
+      {
+        "warningType": "강풍주의보",
+        "sido": "울산",
+        "areas": [
+          "울산"
+        ],
+        "isWholeSido": true
+      },
+      {
+        "warningType": "대설주의보",
+        "sido": "제주",
+        "areas": [
+          "제주도산지",
+          "제주시중산간",
+          "서귀포시중산간"
+        ],
+        "isWholeSido": false
+      },
+      {
+        "warningType": "대설주의보",
+        "sido": "",
+        "areas": [
+          "전남광주통합시(영암, 함평, 목포, 신안(흑산면 제외), 영광(낙월면 제외), 영광낙월면, 해남북부, 무안북부, 무안남부)"
         ],
         "isWholeSido": false
       },
@@ -272,7 +315,6 @@
         "areas": [
           "삼척산지",
           "고성산지",
-          "양양산지",
           "홍천산지",
           "양구산지"
         ],
@@ -313,45 +355,21 @@
       },
       {
         "warningType": "한파주의보",
-        "sido": "전북자치도",
-        "areas": [
-          "진안",
-          "장수"
-        ],
-        "isWholeSido": false
-      },
-      {
-        "warningType": "한파주의보",
         "sido": "경북",
         "areas": [
-          "고령",
-          "봉화산지 제외"
-        ],
-        "isWholeSido": false
-      },
-      {
-        "warningType": "한파주의보",
-        "sido": "경남",
-        "areas": [
-          "하동북부",
-          "하동남부",
-          "함양서북부",
-          "거창북부",
-          "합천서북부"
-        ],
-        "isWholeSido": false
-      },
-      {
-        "warningType": "한파주의보",
-        "sido": "제주",
-        "areas": [
-          "제주도산지",
-          "제주시북부",
-          "제주시동부",
-          "제주시중산간",
-          "서귀포시남부",
-          "서귀포시동부",
-          "서귀포시중산간"
+          "상주",
+          "문경",
+          "예천",
+          "영주",
+          "의성",
+          "청송",
+          "안동북부",
+          "안동동남부",
+          "안동서부",
+          "영양평지",
+          "영양산지",
+          "봉화평지",
+          "울진산지"
         ],
         "isWholeSido": false
       },
@@ -370,23 +388,6 @@
           "옹진 제외"
         ],
         "isWholeSido": false
-      },
-      {
-        "warningType": "한파주의보",
-        "sido": "대구",
-        "areas": [
-          "군위",
-          "대구중부"
-        ],
-        "isWholeSido": false
-      },
-      {
-        "warningType": "한파주의보",
-        "sido": "부산",
-        "areas": [
-          "부산"
-        ],
-        "isWholeSido": true
       },
       {
         "warningType": "한파주의보",
