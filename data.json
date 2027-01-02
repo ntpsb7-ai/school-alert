@@ -1,5 +1,5 @@
 {
-  "lastSync": "2027-01-01 16:58 KST",
+  "lastSync": "2027-01-02 16:37 KST",
   "schools": [
     {
       "id": "school-1",
@@ -164,7 +164,7 @@
       "org": "법제처 국가법령정보센터",
       "title": "교육시설 안전성평가 운영 기준 (교육부고시)",
       "url": "https://www.law.go.kr/%ED%96%89%EC%A0%95%EA%B7%9C%EC%B9%99/%EA%B5%90%EC%9C%A1%EC%8B%9C%EC%84%A4%EC%95%88%EC%A0%84%EC%84%B1%ED%8F%89%EA%B0%80%EC%9A%B4%EC%98%81%EA%B8%B0%EC%A4%80",
-      "lastChecked": "2027-01-01 16:58 KST",
+      "lastChecked": "2027-01-02 16:37 KST",
       "status": "최신 일치",
       "summary": "제4조(4m·50m·굴착영향거리) 및 제6조(6대 안전대책) 기준 적용"
     },
@@ -173,9 +173,9 @@
       "org": "한국교육시설안전원 (KOIES)",
       "title": "교육시설 안전성평가 안내서 및 별지서식(1~15호)",
       "url": "https://www.koies.or.kr/00086",
-      "lastChecked": "2027-01-01 16:58 KST",
+      "lastChecked": "2027-01-02 16:37 KST",
       "status": "최신 일치",
-      "summary": "안전원 자료실 확인 완료 (교육시설 안전성평가 안내 자료)"
+      "summary": "기존 기준 유지"
     }
   ],
   "weatherAlert": {
@@ -186,7 +186,7 @@
     ],
     "title": "화성시 한파주의보 발효 중",
     "description": "화성시 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-    "checkedAt": "2027-01-01 16:58 KST",
+    "checkedAt": "2027-01-02 16:37 KST",
     "bySchool": {
       "school-1": {
         "active": true,
@@ -196,7 +196,7 @@
         ],
         "title": "화성시 한파주의보 발효 중",
         "description": "화성시 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2027-01-01 16:58 KST"
+        "checkedAt": "2027-01-02 16:37 KST"
       },
       "school-2": {
         "active": true,
@@ -206,7 +206,7 @@
         ],
         "title": "화성시 한파주의보 발효 중",
         "description": "화성시 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2027-01-01 16:58 KST"
+        "checkedAt": "2027-01-02 16:37 KST"
       },
       "school-3": {
         "active": true,
@@ -216,7 +216,7 @@
         ],
         "title": "화성시 한파주의보 발효 중",
         "description": "화성시 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2027-01-01 16:58 KST"
+        "checkedAt": "2027-01-02 16:37 KST"
       },
       "school-4": {
         "active": true,
@@ -226,7 +226,7 @@
         ],
         "title": "화성시 한파주의보 발효 중",
         "description": "화성시 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2027-01-01 16:58 KST"
+        "checkedAt": "2027-01-02 16:37 KST"
       },
       "school-5": {
         "active": true,
@@ -236,7 +236,7 @@
         ],
         "title": "서울 용산구 한파주의보 발효 중",
         "description": "서울 용산구 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2027-01-01 16:58 KST"
+        "checkedAt": "2027-01-02 16:37 KST"
       },
       "school-6": {
         "active": true,
@@ -246,15 +246,23 @@
         ],
         "title": "서울 서초구 한파주의보 발효 중",
         "description": "서울 서초구 한파주의보 발효 중 — 야외 작업 보온 및 결빙·동파 주의",
-        "checkedAt": "2027-01-01 16:58 KST"
+        "checkedAt": "2027-01-02 16:37 KST"
       }
     },
     "activeRegions": [
       {
         "warningType": "강풍주의보",
-        "sido": "",
+        "sido": "충북",
         "areas": [
-          "전북자치도(고창, 김제, 정읍, 부안(위도면 제외), 부안위도면, 군산(옥도면 제외), 군산옥도면(어청도 제외), 군산어청도)"
+          "단양"
+        ],
+        "isWholeSido": false
+      },
+      {
+        "warningType": "강풍주의보",
+        "sido": "전북자치도",
+        "areas": [
+          "군산어청도"
         ],
         "isWholeSido": false
       },
@@ -279,25 +287,28 @@
         "warningType": "강풍주의보",
         "sido": "제주",
         "areas": [
-          "제주"
+          "제주시서부",
+          "제주시북부",
+          "제주시동부",
+          "제주시중산간",
+          "서귀포시서부"
         ],
-        "isWholeSido": true
+        "isWholeSido": false
       },
       {
-        "warningType": "강풍주의보",
-        "sido": "울산",
+        "warningType": "대설경보",
+        "sido": "전북자치도",
         "areas": [
-          "울산"
+          "부안위도면"
         ],
-        "isWholeSido": true
+        "isWholeSido": false
       },
       {
         "warningType": "대설주의보",
-        "sido": "제주",
+        "sido": "충남",
         "areas": [
-          "제주도산지",
-          "제주시중산간",
-          "서귀포시중산간"
+          "서천",
+          "보령도서"
         ],
         "isWholeSido": false
       },
@@ -305,7 +316,23 @@
         "warningType": "대설주의보",
         "sido": "",
         "areas": [
-          "전남광주통합시(영암, 함평, 목포, 신안(흑산면 제외), 영광(낙월면 제외), 영광낙월면, 해남북부, 무안북부, 무안남부)"
+          "전북자치도(고창, 부안(위도면 제외), 군산옥도면(어청도 제외), 군산어청도)"
+        ],
+        "isWholeSido": false
+      },
+      {
+        "warningType": "대설주의보",
+        "sido": "제주",
+        "areas": [
+          "제주도산지"
+        ],
+        "isWholeSido": false
+      },
+      {
+        "warningType": "대설주의보",
+        "sido": "",
+        "areas": [
+          "전남광주통합시(함평, 영광(낙월면 제외), 영광낙월면, 무안북부, 무안남부)"
         ],
         "isWholeSido": false
       },
@@ -313,6 +340,7 @@
         "warningType": "한파경보",
         "sido": "강원",
         "areas": [
+          "철원",
           "삼척산지",
           "고성산지",
           "홍천산지",
@@ -341,7 +369,11 @@
         "sido": "충남",
         "areas": [
           "천안",
-          "계룡"
+          "공주",
+          "청양",
+          "계룡",
+          "홍성동부",
+          "홍성서부"
         ],
         "isWholeSido": false
       },
